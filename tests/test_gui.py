@@ -1,6 +1,7 @@
 import os
 import unittest
 from decimal import Decimal
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -11,44 +12,65 @@ except ImportError:
     QGridLayout = None
 
 
-@unittest.skipIf(QApplication is None, "PyQt6 未安装，跳过界面结构测试")
-class StaticGuiTests(unittest.TestCase):
+@unittest.skipIf(QApplication is None, "PyQt6 未安装，跳过界面测试")
+class GuiIntegrationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def setUp(self):
+    def make_window(self, seed=7):
         from app import MainWindow
+        from engine import GameEngine
 
-        self.window = MainWindow()
-        self.addCleanup(self.window.close)
+        window = MainWindow(engine=GameEngine(seed=seed))
+        self.addCleanup(window.close)
+        return window
 
-    def test_box_grid_has_25_numbered_buttons(self):
-        buttons = self.window.box_grid.buttons
-        self.assertEqual(len(buttons), 25)
-        self.assertEqual(sorted(buttons.keys()), list(range(1, 26)))
-        for box_id in (1, 2, 4, 25):
-            self.assertEqual(buttons[box_id].text(), str(box_id))
-            self.assertTrue(buttons[box_id].isEnabled())
-        self.assertEqual(buttons[3].text(), "100")
-        self.assertEqual(buttons[7].text(), "0.01")
-        self.assertFalse(buttons[3].isEnabled())
-        self.assertFalse(buttons[7].isEnabled())
+    def advance_to_final_decision(self, window):
+        """选箱后一路开箱，直到第 6 轮只剩最后 1 个场上箱子，返回该箱子。"""
+        window._on_box_clicked(1)  # 选箱
+        for _ in range(23):
+            box = next(b for b in window.engine.snapshot().boxes if not b.opened)
+            window._on_box_clicked(box.box_id)
+        snap = window.engine.snapshot()
+        first = next(b for b in snap.boxes if not b.opened)
+        window._on_box_clicked(first.box_id)
+        snap = window.engine.snapshot()
+        return next(b for b in snap.boxes if not b.opened)
 
-    def test_prize_board_has_26_cells_in_two_columns(self):
-        from config import PRIZES, PRIZE_BOARD_ROWS
+    def test_initial_select_state(self):
+        from config import PRIZES
         from engine import format_amount
 
-        board = self.window.prize_board
-        self.assertEqual(len(board.cells), 26)
+        window = self.make_window()
+        self.assertEqual(window.engine.state, window.engine.STATE_SELECT)
+        buttons = window.box_grid.buttons
+        self.assertEqual(len(buttons), 25)
+        for box_id in (1, 2, 25):
+            self.assertEqual(buttons[box_id].text(), str(box_id))
+            self.assertTrue(buttons[box_id].isEnabled())
+        self.assertFalse(window.accept_button.isEnabled())
+        self.assertEqual(window.new_game_button.text(), "再来一局")
+        self.assertEqual(window.info_panel.values["round"].text(), "-")
+        self.assertEqual(window.info_panel.values["progress"].text(), "-")
+        self.assertEqual(window.info_panel.values["expectation"].text(), "-")
+        self.assertEqual(window.info_panel.values["ratio"].text(), "-")
+        self.assertEqual(window.info_panel.values["highest"].text(), "-")
+        self.assertEqual(window.info_panel.offer_value.text(), "-")
         for amount in PRIZES:
-            label = board.cells[amount]
+            label = window.prize_board.cells[amount]
             self.assertEqual(label.text(), format_amount(amount))
-            expected_state = (
-                "opened" if amount in (Decimal("100"), Decimal("0.01")) else "available"
-            )
-            self.assertEqual(label.property("state"), expected_state)
+            self.assertEqual(label.property("state"), "available")
+        history = window.history_panel.list_widget
+        self.assertEqual(history.count(), 1)
+        self.assertIn("暂无", history.item(0).text())
 
+    def test_prize_board_layout(self):
+        from config import PRIZES, PRIZE_BOARD_ROWS
+
+        window = self.make_window()
+        board = window.prize_board
+        self.assertEqual(len(board.cells), 26)
         grid = board.layout()
         self.assertIsInstance(grid, QGridLayout)
         self.assertEqual(grid.rowCount(), PRIZE_BOARD_ROWS)
@@ -63,21 +85,159 @@ class StaticGuiTests(unittest.TestCase):
             grid.getItemPosition(grid.indexOf(board.cells[PRIZES[12]]))[:2], (12, 0)
         )
 
-    def test_info_history_and_buttons(self):
-        info = self.window.info_panel
-        self.assertEqual(info.values["round"].text(), "2 / 6")
-        self.assertEqual(info.values["progress"].text(), "2 / 6")
-        self.assertEqual(info.values["expectation"].text(), "98,765")
-        self.assertEqual(info.values["ratio"].text(), "32%")
-        self.assertEqual(info.values["highest"].text(), "42,000")
-        self.assertEqual(info.offer_value.text(), "31,605")
+    def test_select_player_box_updates_state(self):
+        window = self.make_window(seed=7)
+        window._on_box_clicked(3)
+        snap = window.engine.snapshot()
+        self.assertEqual(window.engine.state, snap.state)
+        self.assertEqual(window.engine.state, window.engine.STATE_OPENING)
+        self.assertEqual(window.engine.selected_box_id, 3)
+        for box_id in range(1, 26):
+            button = window.box_grid.buttons[box_id]
+            self.assertEqual(button.text(), str(box_id))
+            self.assertTrue(button.isEnabled())
+        self.assertEqual(window.info_panel.values["round"].text(), "1 / 6")
+        self.assertEqual(window.info_panel.values["progress"].text(), "0 / 8")
+        self.assertEqual(window.info_panel.values["ratio"].text(), "20%")
+        self.assertEqual(window.info_panel.values["expectation"].text(), "131,478")
+        self.assertEqual(window.info_panel.values["highest"].text(), "-")
+        self.assertEqual(window.info_panel.offer_value.text(), "26,296")
+        self.assertFalse(window.accept_button.isEnabled())
 
-        history = self.window.history_panel.list_widget
+    def test_open_box_updates_ui(self):
+        from engine import format_amount
+
+        window = self.make_window(seed=7)
+        window._on_box_clicked(1)
+        window._on_box_clicked(2)
+        snap = window.engine.snapshot()
+        opened = next(box for box in snap.boxes if box.box_id == 2)
+        self.assertTrue(opened.opened)
+
+        button = window.box_grid.buttons[2]
+        self.assertEqual(button.text(), format_amount(opened.amount))
+        self.assertFalse(button.isEnabled())
+        self.assertEqual(button.property("state"), "opened")
+        self.assertEqual(window.info_panel.values["progress"].text(), "1 / 8")
+        self.assertEqual(window.info_panel.values["highest"].text(), f"{snap.highest_offer:,}")
+        self.assertTrue(window.accept_button.isEnabled())
+        label = window.prize_board.cells[opened.amount]
+        self.assertEqual(label.property("state"), "opened")
+
+    def test_round_advances_after_target_opens(self):
+        window = self.make_window(seed=7)
+        window._on_box_clicked(1)
+        for _ in range(8):
+            box = next(b for b in window.engine.snapshot().boxes if not b.opened)
+            window._on_box_clicked(box.box_id)
+        snap = window.engine.snapshot()
+        self.assertEqual(snap.round_number, 2)
+        self.assertEqual(window.info_panel.values["round"].text(), "2 / 6")
+        self.assertEqual(window.info_panel.values["progress"].text(), "0 / 6")
+        self.assertEqual(window.info_panel.values["ratio"].text(), "32%")
+        self.assertFalse(window.accept_button.isEnabled())
+        history = window.history_panel.list_widget
         self.assertEqual(history.count(), 1)
-        self.assertIn("26,296", history.item(0).text())
+        self.assertIn("第 1 轮（20%）", history.item(0).text())
 
-        self.assertEqual(self.window.accept_button.text(), "接受报价")
-        self.assertEqual(self.window.new_game_button.text(), "再来一局")
+    def test_accept_off_requires_opening(self):
+        window = self.make_window(seed=7)
+        window._on_box_clicked(1)
+        with mock.patch.object(window, "_info") as info:
+            window._on_accept_clicked()
+        info.assert_called_once()
+        self.assertEqual(window.engine.state, window.engine.STATE_OPENING)
+        self.assertFalse(window.accept_button.isEnabled())
+
+    def test_accept_offer_confirm_cancel_keeps_state(self):
+        window = self.make_window(seed=7)
+        window._on_box_clicked(1)
+        window._on_box_clicked(2)
+        before = window.engine.snapshot()
+        with mock.patch.object(window, "_confirm", return_value=False):
+            window._on_accept_clicked()
+        self.assertEqual(window.engine.snapshot(), before)
+        self.assertEqual(window.engine.state, window.engine.STATE_OPENING)
+
+    def test_accept_offer_confirmed_shows_settlement(self):
+        window = self.make_window(seed=7)
+        window._on_box_clicked(1)
+        window._on_box_clicked(2)
+        with mock.patch.object(window, "_confirm", return_value=True), mock.patch.object(
+            window, "_show_settlement"
+        ) as show:
+            window._on_accept_clicked()
+        self.assertEqual(window.engine.state, window.engine.STATE_OVER)
+        self.assertTrue(window.engine.settlement.dealt)
+        self.assertEqual(window.engine.settlement.deal_round, 1)
+        show.assert_called_once_with(window.engine.settlement)
+        self.assertFalse(window.accept_button.isEnabled())
+
+    def test_final_decision_open_settles_player_box(self):
+        window = self.make_window(seed=7)
+        last_box = self.advance_to_final_decision(window)
+        snap = window.engine.snapshot()
+        self.assertTrue(snap.final_decision_available)
+        self.assertTrue(window.accept_button.isEnabled())
+
+        with mock.patch.object(window, "_ask_final_choice", return_value="open"), mock.patch.object(
+            window, "_show_settlement"
+        ) as show:
+            window._on_box_clicked(last_box.box_id)
+        self.assertEqual(window.engine.state, window.engine.STATE_OVER)
+        settlement = window.engine.settlement
+        self.assertFalse(settlement.dealt)
+        self.assertIsNone(settlement.deal_round)
+        show.assert_called_once_with(settlement)
+        self.assertTrue(all(box.opened for box in window.engine.snapshot().boxes))
+        self.assertFalse(window.accept_button.isEnabled())
+
+    def test_final_decision_accept_settles_round6(self):
+        window = self.make_window(seed=7)
+        last_box = self.advance_to_final_decision(window)
+        with mock.patch.object(window, "_ask_final_choice", return_value="accept"), mock.patch.object(
+            window, "_confirm", return_value=True
+        ), mock.patch.object(window, "_show_settlement") as show:
+            window._on_box_clicked(last_box.box_id)
+        self.assertEqual(window.engine.state, window.engine.STATE_OVER)
+        settlement = window.engine.settlement
+        self.assertTrue(settlement.dealt)
+        self.assertEqual(settlement.deal_round, 6)
+        show.assert_called_once_with(settlement)
+
+    def test_final_decision_cancel_keeps_state(self):
+        window = self.make_window(seed=7)
+        last_box = self.advance_to_final_decision(window)
+        before = window.engine.snapshot()
+        with mock.patch.object(window, "_ask_final_choice", return_value=None):
+            window._on_box_clicked(last_box.box_id)
+        self.assertEqual(window.engine.snapshot(), before)
+        self.assertEqual(window.engine.state, window.engine.STATE_OPENING)
+
+    def test_new_game_resets_ui(self):
+        window = self.make_window(seed=7)
+        window._on_box_clicked(1)
+        window._on_box_clicked(2)
+        with mock.patch.object(window, "_confirm", return_value=True), mock.patch.object(
+            window, "_show_settlement"
+        ):
+            window._on_accept_clicked()
+        self.assertEqual(window.engine.state, window.engine.STATE_OVER)
+
+        window._on_new_game_clicked()
+        self.assertEqual(window.engine.state, window.engine.STATE_SELECT)
+        self.assertEqual(window.info_panel.values["round"].text(), "-")
+        self.assertEqual(window.info_panel.offer_value.text(), "-")
+        for box_id in range(1, 26):
+            button = window.box_grid.buttons[box_id]
+            self.assertEqual(button.text(), str(box_id))
+            self.assertTrue(button.isEnabled())
+        self.assertFalse(window.accept_button.isEnabled())
+        history = window.history_panel.list_widget
+        self.assertEqual(history.count(), 1)
+        self.assertIn("暂无", history.item(0).text())
+        for amount, label in window.prize_board.cells.items():
+            self.assertEqual(label.property("state"), "available")
 
 
 if __name__ == "__main__":

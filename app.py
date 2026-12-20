@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import sys
 from decimal import Decimal
-from typing import Dict, Iterable, Optional, Sequence
+from typing import Dict, Optional, Sequence
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -24,12 +25,17 @@ from PyQt6.QtWidgets import (
 )
 
 from config import BOX_COUNT, GRID_SIZE, PRIZES, PRIZE_BOARD_ROWS
-from engine import format_amount, format_integer, format_ratio
-
-PLACEHOLDER_OPENED_BOXES: Dict[int, Decimal] = {
-    3: Decimal("100"),
-    7: Decimal("0.01"),
-}
+from engine import (
+    BoxView,
+    GameEngine,
+    GameSnapshot,
+    PrizeBoardItem,
+    RoundEndOffer,
+    Settlement,
+    format_amount,
+    format_integer,
+    format_ratio,
+)
 
 STYLESHEET = """
 QWidget#central {
@@ -44,6 +50,11 @@ QLabel#appSubtitle {
     color: #64748b;
     font-size: 14px;
     padding-top: 8px;
+}
+QLabel#hintLabel {
+    color: #475569;
+    font-size: 14px;
+    font-weight: 600;
 }
 QGroupBox {
     background-color: #ffffff;
@@ -168,6 +179,23 @@ QPushButton#newGameButton:hover {
 """
 
 
+def format_money(value: Optional[Decimal]) -> str:
+    """结算/金额展示：整数带千分位，非整数保留两位小数。"""
+    if value is None:
+        return "-"
+    if value == value.to_integral_value():
+        return format_integer(int(value))
+    return f"{value:,.2f}"
+
+
+def format_profit_loss(value: Decimal) -> str:
+    if value > 0:
+        return f"赚 +{format_money(value)}"
+    if value < 0:
+        return f"亏 -{format_money(-value)}"
+    return "持平 0"
+
+
 def repolish(widget: QWidget) -> None:
     style = widget.style()
     if style is not None:
@@ -201,17 +229,13 @@ class PrizeBoardWidget(QGroupBox):
             layout.setRowStretch(row, 1)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
 
-    def set_states(
-        self,
-        opened_amounts: Iterable[Decimal] = (),
-        player_amount: Optional[Decimal] = None,
-    ) -> None:
-        opened = set(opened_amounts)
-        for amount, label in self.cells.items():
-            if player_amount is not None and amount == player_amount:
+    def set_board(self, items: Sequence[PrizeBoardItem]) -> None:
+        for item in items:
+            label = self.cells[item.amount]
+            if item.is_player:
                 state = "player"
                 strike = True
-            elif amount in opened:
+            elif item.opened:
                 state = "opened"
                 strike = True
             else:
@@ -225,6 +249,8 @@ class PrizeBoardWidget(QGroupBox):
 
 
 class BoxGridWidget(QGroupBox):
+    boxClicked = pyqtSignal(int)
+
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__("场上箱子（5×5）", parent)
         layout = QGridLayout(self)
@@ -240,6 +266,7 @@ class BoxGridWidget(QGroupBox):
             button.setMinimumSize(64, 52)
             button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            button.clicked.connect(lambda _checked=False, bid=box_id: self.boxClicked.emit(bid))
             layout.addWidget(button, index // GRID_SIZE, index % GRID_SIZE)
             self.buttons[box_id] = button
         for index in range(GRID_SIZE):
@@ -247,15 +274,16 @@ class BoxGridWidget(QGroupBox):
             layout.setRowStretch(index, 1)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-    def set_opened_boxes(self, opened_boxes: Dict[int, str]) -> None:
-        for box_id, button in self.buttons.items():
-            if box_id in opened_boxes:
-                button.setText(opened_boxes[box_id])
+    def set_boxes(self, boxes: Sequence[BoxView], clickable: bool) -> None:
+        for box in boxes:
+            button = self.buttons[box.box_id]
+            if box.opened and box.amount is not None:
+                button.setText(format_amount(box.amount))
                 button.setEnabled(False)
                 self._set_state(button, "opened")
             else:
-                button.setText(str(box_id))
-                button.setEnabled(True)
+                button.setText(str(box.box_id))
+                button.setEnabled(clickable)
                 self._set_state(button, "idle")
 
     def _set_state(self, button: QPushButton, state: str) -> None:
@@ -349,13 +377,14 @@ class HistoryPanel(QGroupBox):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
+    def __init__(self, engine: Optional[GameEngine] = None) -> None:
         super().__init__()
+        self.engine = engine if engine is not None else GameEngine()
         self.setWindowTitle("箱子报价 · Gambling Box")
         self.resize(1240, 760)
         self.setMinimumSize(1020, 660)
         self._build_ui()
-        self._load_placeholder()
+        self.refresh_ui()
 
     def _build_ui(self) -> None:
         central = QWidget()
@@ -374,6 +403,10 @@ class MainWindow(QMainWindow):
         header.addStretch(1)
         root.addLayout(header)
 
+        self.hint_label = QLabel()
+        self.hint_label.setObjectName("hintLabel")
+        root.addWidget(self.hint_label)
+
         content = QHBoxLayout()
         content.setSpacing(14)
 
@@ -383,6 +416,7 @@ class MainWindow(QMainWindow):
 
         self.box_grid = BoxGridWidget()
         self.box_grid.setMinimumWidth(420)
+        self.box_grid.boxClicked.connect(self._on_box_clicked)
         content.addWidget(self.box_grid, 1)
 
         right_panel = QVBoxLayout()
@@ -396,8 +430,10 @@ class MainWindow(QMainWindow):
         button_row.setSpacing(10)
         self.accept_button = QPushButton("接受报价")
         self.accept_button.setObjectName("acceptButton")
+        self.accept_button.clicked.connect(self._on_accept_clicked)
         self.new_game_button = QPushButton("再来一局")
         self.new_game_button.setObjectName("newGameButton")
+        self.new_game_button.clicked.connect(self._on_new_game_clicked)
         for button in (self.accept_button, self.new_game_button):
             button.setMinimumHeight(46)
             button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -415,23 +451,180 @@ class MainWindow(QMainWindow):
         root.addLayout(content, 1)
         self.setCentralWidget(central)
 
-    def _load_placeholder(self) -> None:
-        self.info_panel.set_info(
-            round_text="2 / 6",
-            progress_text="2 / 6",
-            expectation_text=format_integer(98765),
-            ratio_text=format_ratio(Decimal("0.32")),
-            offer_text=format_integer(31605),
-            highest_text=format_integer(42000),
+    # ---------- 交互 ----------
+    def _on_box_clicked(self, box_id: int) -> None:
+        snap = self.engine.snapshot()
+        if snap.state == GameEngine.STATE_SELECT:
+            result = self.engine.select_player_box(box_id)
+            if not result.ok:
+                self._warn(result.error)
+            self.refresh_ui()
+            return
+        if snap.state != GameEngine.STATE_OPENING:
+            return
+        if snap.final_decision_available:
+            self._on_final_decision(box_id)
+            return
+
+        result = self.engine.open_box(box_id)
+        if not result.ok:
+            if result.final_decision_required:
+                self._on_final_decision(box_id)
+                return
+            self._warn(result.error)
+        self.refresh_ui()
+
+    def _on_final_decision(self, box_id: int) -> None:
+        snap = self.engine.snapshot()
+        offer_text = format_integer(snap.offer) if snap.offer is not None else "-"
+        choice = self._ask_final_choice(offer_text)
+        if choice == "accept":
+            self._on_accept_clicked()
+        elif choice == "open":
+            result = self.engine.final_open_and_settle(box_id)
+            if not result.ok:
+                self._warn(result.error)
+                self.refresh_ui()
+                return
+            self.refresh_ui()
+            self._show_settlement(result.settlement)
+
+    def _on_accept_clicked(self) -> None:
+        snap = self.engine.snapshot()
+        if not snap.can_accept_offer:
+            self._info("本轮至少先打开 1 个箱子后才能接受报价。")
+            return
+        offer_text = format_integer(snap.offer) if snap.offer is not None else "-"
+        if not self._confirm(f"确认以 {offer_text} 成交吗？"):
+            return
+        result = self.engine.accept_offer(confirmed=True)
+        if not result.ok:
+            self._warn(result.error)
+            self.refresh_ui()
+            return
+        self.refresh_ui()
+        self._show_settlement(result.settlement)
+
+    def _on_new_game_clicked(self) -> None:
+        self.engine.new_game()
+        self.refresh_ui()
+
+    # ---------- 弹窗 ----------
+    def _ask_final_choice(self, offer_text: str) -> Optional[str]:
+        box = QMessageBox(self)
+        box.setWindowTitle("终局决定")
+        box.setText(
+            f"当前报价：{offer_text}\n\n"
+            "接受报价，或确认开箱直接结算玩家箱真实金额。"
         )
-        self.history_panel.set_offers(["第 1 轮（20%）  26,296"])
-        opened = {
-            box_id: format_amount(amount)
-            for box_id, amount in PLACEHOLDER_OPENED_BOXES.items()
-        }
-        self.box_grid.set_opened_boxes(opened)
-        self.prize_board.set_states(PLACEHOLDER_OPENED_BOXES.values())
-        self.accept_button.setEnabled(True)
+        accept_button = box.addButton("接受报价", QMessageBox.ButtonRole.AcceptRole)
+        open_button = box.addButton("确认开箱", QMessageBox.ButtonRole.ActionRole)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is accept_button:
+            return "accept"
+        if clicked is open_button:
+            return "open"
+        return None
+
+    def _confirm(self, text: str) -> bool:
+        answer = QMessageBox.question(self, "确认成交", text)
+        return answer == QMessageBox.StandardButton.Yes
+
+    def _info(self, message: str) -> None:
+        QMessageBox.information(self, "提示", message)
+
+    def _warn(self, message: Optional[str]) -> None:
+        QMessageBox.warning(self, "提示", message or "无效操作")
+
+    def _show_settlement(self, settlement: Optional[Settlement]) -> None:
+        if settlement is None:
+            return
+        lines = [
+            f"是否成交：{'是（接受报价）' if settlement.dealt else '否（第 6 轮开箱结算）'}",
+            f"成交轮次：{settlement.deal_round if settlement.deal_round is not None else '无'}",
+            f"获得金额：{format_money(settlement.winnings)}",
+            f"玩家箱真实金额：{format_money(settlement.player_box_amount)}",
+            f"盈亏对比：{format_profit_loss(settlement.profit_loss)}",
+            "历史最高报价："
+            + (
+                format_integer(settlement.highest_offer)
+                if settlement.highest_offer is not None
+                else "-"
+            ),
+        ]
+        if settlement.round_end_offers:
+            lines.append("轮末报价：")
+            lines.extend(
+                f"第 {offer.round_number} 轮（{format_ratio(offer.ratio)}）"
+                f"{format_integer(offer.offer)}"
+                for offer in settlement.round_end_offers
+            )
+        else:
+            lines.append("轮末报价：暂无")
+        QMessageBox.information(self, "游戏结算", "\n".join(lines))
+
+    # ---------- 刷新 ----------
+    def refresh_ui(self) -> None:
+        snap = self.engine.snapshot()
+        self._render_hint(snap)
+        self._render_info(snap)
+        clickable = snap.state in (GameEngine.STATE_SELECT, GameEngine.STATE_OPENING)
+        self.box_grid.set_boxes(snap.boxes, clickable)
+        self.prize_board.set_board(snap.prize_board)
+        self.history_panel.set_offers(self._round_offer_texts(snap.round_end_offers))
+        self.accept_button.setEnabled(snap.can_accept_offer)
+
+    def _render_hint(self, snap: GameSnapshot) -> None:
+        if snap.state == GameEngine.STATE_SELECT:
+            text = "请选择 1 个箱子作为你的玩家箱（金额将被隐藏）"
+        elif snap.state == GameEngine.STATE_OPENING:
+            if snap.final_decision_available:
+                text = "第 6 轮只剩最后 1 个场上箱子，请点击它并选择：接受报价 / 确认开箱"
+            elif snap.can_accept_offer:
+                text = "点击场上箱子继续开箱，或点击“接受报价”成交"
+            else:
+                text = "点击场上箱子开箱"
+        else:
+            text = "本局已结束，可点击“再来一局”重新开始"
+        self.hint_label.setText(text)
+
+    def _render_info(self, snap: GameSnapshot) -> None:
+        if snap.state == GameEngine.STATE_SELECT:
+            round_text = "-"
+            progress_text = "-"
+            expectation_text = "-"
+            ratio_text = "-"
+            offer_text = "-"
+            highest_text = "-"
+        else:
+            round_text = f"{snap.round_number} / {snap.total_rounds}"
+            progress_text = f"{snap.opened_this_round} / {snap.round_target}"
+            expectation_text = (
+                format_integer(snap.expectation) if snap.expectation is not None else "-"
+            )
+            ratio_text = (
+                format_ratio(snap.offer_ratio) if snap.offer_ratio is not None else "-"
+            )
+            offer_text = format_integer(snap.offer) if snap.offer is not None else "-"
+            highest_text = (
+                format_integer(snap.highest_offer) if snap.highest_offer is not None else "-"
+            )
+        self.info_panel.set_info(
+            round_text=round_text,
+            progress_text=progress_text,
+            expectation_text=expectation_text,
+            ratio_text=ratio_text,
+            offer_text=offer_text,
+            highest_text=highest_text,
+        )
+
+    def _round_offer_texts(self, offers: Sequence[RoundEndOffer]) -> Sequence[str]:
+        return [
+            f"第 {offer.round_number} 轮（{format_ratio(offer.ratio)}）"
+            f"  {format_integer(offer.offer)}"
+            for offer in offers
+        ]
 
 
 def create_app(argv: Optional[Sequence[str]] = None) -> QApplication:
