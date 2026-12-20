@@ -148,8 +148,7 @@ function buildConfirmDialog(): {
   dialog.id = 'confirm-dialog';
   dialog.setAttribute('aria-labelledby', 'confirm-dialog-title');
 
-  const form = createElement('form', 'dialog-form');
-  form.method = 'dialog';
+  const body = createElement('div', 'dialog-form');
 
   const title = createElement('h2', 'dialog-title', '确认成交');
   title.id = 'confirm-dialog-title';
@@ -158,17 +157,15 @@ function buildConfirmDialog(): {
 
   const actions = createElement('div', 'dialog-actions');
   const cancel = createElement('button', 'button secondary', '取消');
-  cancel.type = 'submit';
-  cancel.value = 'cancel';
+  cancel.type = 'button';
   cancel.dataset.dialogAction = 'confirm-cancel';
   const confirm = createElement('button', 'button primary', '确认成交');
-  confirm.type = 'submit';
-  confirm.value = 'confirm';
+  confirm.type = 'button';
   confirm.dataset.dialogAction = 'confirm-ok';
   actions.append(cancel, confirm);
 
-  form.append(title, message, actions);
-  dialog.append(form);
+  body.append(title, message, actions);
+  dialog.append(body);
   return { dialog, message };
 }
 
@@ -180,8 +177,7 @@ function buildFinalDialog(): {
   dialog.id = 'final-dialog';
   dialog.setAttribute('aria-labelledby', 'final-dialog-title');
 
-  const form = createElement('form', 'dialog-form');
-  form.method = 'dialog';
+  const body = createElement('div', 'dialog-form');
 
   const title = createElement('h2', 'dialog-title', '终局决定');
   title.id = 'final-dialog-title';
@@ -195,17 +191,15 @@ function buildFinalDialog(): {
 
   const actions = createElement('div', 'dialog-actions');
   const accept = createElement('button', 'button secondary', '接受报价');
-  accept.type = 'submit';
-  accept.value = 'accept';
+  accept.type = 'button';
   accept.dataset.dialogAction = 'final-accept';
   const open = createElement('button', 'button primary', '确认开箱');
-  open.type = 'submit';
-  open.value = 'open';
+  open.type = 'button';
   open.dataset.dialogAction = 'final-open';
   actions.append(accept, open);
 
-  form.append(title, offer, note, actions);
-  dialog.append(form);
+  body.append(title, offer, note, actions);
+  dialog.append(body);
   return { dialog, offer };
 }
 

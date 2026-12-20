@@ -141,6 +141,19 @@ button {
   color: #374151;
 }
 
+.prize-cell[data-state="opened"] {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+  color: #9ca3af;
+  text-decoration: line-through;
+}
+
+.prize-cell[data-state="player"] {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
 .box-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -176,6 +189,21 @@ button {
   color: var(--muted);
 }
 
+.box-button[data-state="opened"] {
+  background: #f3f4f6;
+  border-color: #e5e7eb;
+  color: #6b7280;
+  font-size: 14px;
+  cursor: default;
+}
+
+.box-button[data-state="locked"] {
+  background: #f9fafb;
+  border-color: #e5e7eb;
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
 .info-grid {
   display: grid;
   gap: 8px;
@@ -208,6 +236,15 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.offer-card[data-active="true"] {
+  background: #dbeafe;
+  border-color: var(--primary);
+}
+
+.offer-card[data-active="true"] .offer-value {
+  color: #1d4ed8;
 }
 
 .offer-label {

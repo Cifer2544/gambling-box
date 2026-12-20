@@ -1,0 +1,292 @@
+import {
+  GameEngine,
+  formatAmount,
+  formatInteger,
+  formatRatio,
+  type GameSnapshot,
+} from './engine';
+import { createApp, type AppElements } from './ui';
+
+export function formatProfitLoss(profitLoss: number): string {
+  if (profitLoss > 0) {
+    return `赚 +${formatAmount(profitLoss)}`;
+  }
+  if (profitLoss < 0) {
+    return `亏 -${formatAmount(-profitLoss)}`;
+  }
+  return '持平 0';
+}
+
+export class GameApp {
+  private readonly engine: GameEngine;
+  private readonly elements: AppElements;
+  private readonly boxButtons = new Map<number, HTMLButtonElement>();
+  private readonly prizeCells = new Map<number, HTMLElement>();
+  private readonly confirmCancelButton: HTMLButtonElement;
+  private readonly confirmOkButton: HTMLButtonElement;
+
+  constructor(engine: GameEngine, elements: AppElements) {
+    this.engine = engine;
+    this.elements = elements;
+    this.collectElements();
+    this.confirmCancelButton = this.findDialogButton(
+      elements.confirmDialog,
+      'confirm-cancel',
+    );
+    this.confirmOkButton = this.findDialogButton(elements.confirmDialog, 'confirm-ok');
+    this.bindEvents();
+    // 「再来一局」在第 4 步接入
+    this.elements.newGameButton.disabled = true;
+    this.refresh();
+  }
+
+  refresh(): void {
+    const snapshot = this.engine.snapshot();
+    this.renderHint(snapshot);
+    this.renderInfo(snapshot);
+    this.renderBoxes(snapshot);
+    this.renderPrizeBoard(snapshot);
+    this.renderHistory(snapshot);
+    this.elements.acceptButton.disabled = !snapshot.canAcceptOffer;
+  }
+
+  private collectElements(): void {
+    for (const button of this.elements.boxGrid.querySelectorAll<HTMLButtonElement>(
+      'button[data-box-id]',
+    )) {
+      const boxId = Number(button.dataset.boxId);
+      if (Number.isInteger(boxId)) {
+        this.boxButtons.set(boxId, button);
+      }
+    }
+    for (const cell of this.elements.prizeBoard.querySelectorAll<HTMLElement>(
+      '[data-amount]',
+    )) {
+      const amount = Number(cell.dataset.amount);
+      if (Number.isInteger(amount)) {
+        this.prizeCells.set(amount, cell);
+      }
+    }
+  }
+
+  private bindEvents(): void {
+    this.elements.boxGrid.addEventListener('click', (event) => this.handleBoxClick(event));
+    this.elements.acceptButton.addEventListener('click', () => this.handleAcceptClick());
+    this.confirmCancelButton.addEventListener('click', () =>
+      this.closeDialog(this.elements.confirmDialog),
+    );
+    this.confirmOkButton.addEventListener('click', () => this.handleConfirmAccept());
+  }
+
+  private handleBoxClick(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof Element)) {
+      return;
+    }
+    const button = target.closest<HTMLButtonElement>('button[data-box-id]');
+    if (!button || button.disabled) {
+      return;
+    }
+    const boxId = Number(button.dataset.boxId);
+    if (!Number.isInteger(boxId)) {
+      return;
+    }
+
+    const snapshot = this.engine.snapshot();
+    if (snapshot.state === 'SELECT_BOX') {
+      if (this.engine.selectPlayerBox(boxId).ok) {
+        this.refresh();
+      }
+      return;
+    }
+    if (snapshot.state === 'OPENING') {
+      const result = this.engine.openBox(boxId);
+      if (result.ok) {
+        this.refresh();
+      }
+      // FINAL_DECISION_REQUIRED 的终局二选一弹窗在第 4 步接入
+    }
+  }
+
+  private handleAcceptClick(): void {
+    const snapshot = this.engine.snapshot();
+    if (!snapshot.canAcceptOffer || snapshot.offer === null) {
+      return;
+    }
+    this.elements.confirmMessage.textContent = `确认以 ${formatInteger(snapshot.offer)} 成交吗？`;
+    this.openDialog(this.elements.confirmDialog);
+  }
+
+  private handleConfirmAccept(): void {
+    this.closeDialog(this.elements.confirmDialog);
+    const result = this.engine.acceptOffer(true);
+    if (result.ok) {
+      this.refresh();
+      // 结构化结算弹窗与「再来一局」在第 4 步接入
+    }
+  }
+
+  private renderHint(snapshot: GameSnapshot): void {
+    const { hint } = this.elements;
+    if (snapshot.state === 'SELECT_BOX') {
+      hint.textContent = '请选择 1 个箱子作为你的隐藏玩家箱。';
+      return;
+    }
+    if (snapshot.state === 'GAME_OVER') {
+      hint.textContent = this.gameOverHint(snapshot);
+      return;
+    }
+
+    const round = snapshot.roundNumber ?? 1;
+    const target = snapshot.roundTarget ?? 0;
+    if (snapshot.finalDecisionAvailable) {
+      hint.textContent = '第 6 轮只剩最后 1 个场上箱子：请选择接受报价或确认开箱。';
+      return;
+    }
+    if (round === snapshot.totalRounds && snapshot.openedThisRound === 0) {
+      hint.textContent =
+        '第 6 轮：先打开 1 个场上箱子后可接受 80% 报价；只剩最后 1 个箱子时需二选一。';
+      return;
+    }
+    if (snapshot.openedThisRound === 0) {
+      hint.textContent = `第 ${round} 轮：本轮目标打开 ${target} 个箱子，至少开 1 个箱子后才能接受报价。`;
+      return;
+    }
+    hint.textContent = `第 ${round} 轮：已开 ${snapshot.openedThisRound}/${target} 个箱子。可接受当前报价，或继续开箱。`;
+  }
+
+  private gameOverHint(snapshot: GameSnapshot): string {
+    const settlement = snapshot.settlement;
+    if (!settlement) {
+      return '本局已结束。';
+    }
+    const outcome = settlement.dealt
+      ? `接受报价成交${settlement.dealRound !== null ? `（第 ${settlement.dealRound} 轮）` : ''}`
+      : '终局开箱';
+    return `本局已结束：${outcome}，获得 ${formatAmount(settlement.winnings)}，玩家箱真实金额 ${formatAmount(settlement.playerBoxAmount)}，盈亏 ${formatProfitLoss(settlement.profitLoss)}。`;
+  }
+
+  private renderInfo(snapshot: GameSnapshot): void {
+    const { info, offerCard } = this.elements;
+    const selecting = snapshot.state === 'SELECT_BOX';
+    info.round.textContent =
+      selecting || snapshot.roundNumber === null
+        ? '—'
+        : `${snapshot.roundNumber} / ${snapshot.totalRounds}`;
+    info.progress.textContent =
+      selecting || snapshot.roundTarget === null
+        ? '—'
+        : `${snapshot.openedThisRound} / ${snapshot.roundTarget}`;
+    info.expectation.textContent =
+      snapshot.expectation === null ? '—' : formatInteger(snapshot.expectation);
+    info.ratio.textContent =
+      snapshot.offerRatio === null ? '—' : formatRatio(snapshot.offerRatio);
+    info.highest.textContent =
+      snapshot.highestOffer === null ? '—' : formatInteger(snapshot.highestOffer);
+    info.offer.textContent =
+      snapshot.offer === null ? '—' : formatInteger(snapshot.offer);
+    offerCard.dataset.active = String(snapshot.canAcceptOffer);
+  }
+
+  private renderBoxes(snapshot: GameSnapshot): void {
+    const clickable = snapshot.state === 'SELECT_BOX' || snapshot.state === 'OPENING';
+    for (const box of snapshot.boxes) {
+      const button = this.boxButtons.get(box.boxId);
+      if (!button) {
+        continue;
+      }
+      if (box.opened && box.amount !== null) {
+        const text = formatAmount(box.amount);
+        button.textContent = text;
+        button.disabled = true;
+        button.dataset.state = 'opened';
+        button.setAttribute('aria-label', `箱子 ${box.boxId} 已开出 ${text}`);
+      } else {
+        button.textContent = String(box.boxId);
+        button.disabled = !clickable;
+        button.dataset.state = clickable ? 'idle' : 'locked';
+        button.setAttribute('aria-label', `箱子 ${box.boxId}`);
+      }
+    }
+  }
+
+  private renderPrizeBoard(snapshot: GameSnapshot): void {
+    for (const item of snapshot.prizeBoard) {
+      const cell = this.prizeCells.get(item.amount);
+      if (!cell) {
+        continue;
+      }
+      if (item.isPlayer) {
+        cell.dataset.state = 'player';
+      } else if (item.opened) {
+        cell.dataset.state = 'opened';
+      } else {
+        cell.dataset.state = 'available';
+      }
+    }
+  }
+
+  private renderHistory(snapshot: GameSnapshot): void {
+    const { historyList } = this.elements;
+    historyList.replaceChildren();
+    if (snapshot.roundEndOffers.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'history-empty';
+      empty.textContent = '暂无（完成整轮后记录）';
+      historyList.append(empty);
+      return;
+    }
+    for (const record of snapshot.roundEndOffers) {
+      const item = document.createElement('li');
+      const label = document.createElement('span');
+      label.textContent = `第 ${record.roundNumber} 轮（${record.ratio.label}）`;
+      const value = document.createElement('span');
+      value.textContent = formatInteger(record.offer);
+      item.append(label, value);
+      historyList.append(item);
+    }
+  }
+
+  private findDialogButton(
+    dialog: HTMLDialogElement,
+    action: string,
+  ): HTMLButtonElement {
+    const button = dialog.querySelector<HTMLButtonElement>(
+      `[data-dialog-action="${action}"]`,
+    );
+    if (!button) {
+      throw new Error(`找不到弹窗按钮：${action}`);
+    }
+    return button;
+  }
+
+  private openDialog(dialog: HTMLDialogElement): void {
+    if (typeof dialog.showModal === 'function') {
+      try {
+        dialog.showModal();
+        return;
+      } catch {
+        // 测试环境（jsdom）可能未实现 showModal，降级为 open 属性
+      }
+    }
+    dialog.setAttribute('open', '');
+  }
+
+  private closeDialog(dialog: HTMLDialogElement): void {
+    if (typeof dialog.close === 'function') {
+      try {
+        dialog.close();
+      } catch {
+        // 忽略未打开等异常
+      }
+    }
+    dialog.removeAttribute('open');
+  }
+}
+
+export function mountGame(
+  root: HTMLElement,
+  engine: GameEngine = new GameEngine(),
+): GameApp {
+  return new GameApp(engine, createApp(root));
+}
