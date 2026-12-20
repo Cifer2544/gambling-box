@@ -13,3 +13,9 @@ env/
 .mypy_cache/
 .ruff_cache/
 *.log
+node_modules/
+dist/
+.vite/
+coverage/
+*.local
+.DS_Store
