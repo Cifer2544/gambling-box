@@ -371,6 +371,14 @@ class GameEngine:
             for box_id in range(1, BOX_COUNT + 1)
         )
 
+        if opening:
+            fraction = self._expectation_fraction()
+            expectation = round_half_up(fraction)
+            offer = round_half_up(fraction * Fraction(offer_ratio))
+        else:
+            expectation = None
+            offer = None
+
         return GameSnapshot(
             state=self._state,
             round_number=round_number,
@@ -379,9 +387,9 @@ class GameEngine:
             round_target=round_target,
             remaining_on_field=remaining_on_field,
             remaining_total=remaining_total,
-            expectation=self.current_expected_value() if opening else None,
+            expectation=expectation,
             offer_ratio=offer_ratio,
-            offer=self.current_offer() if opening else None,
+            offer=offer,
             can_accept_offer=self.can_accept_offer(),
             final_decision_available=self.final_decision_available,
             highest_offer=self._highest_offer,
