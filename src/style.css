@@ -458,3 +458,86 @@ button {
 .settlement-offers {
   max-height: 140px;
 }
+
+@media (max-width: 1080px) {
+  .layout {
+    grid-template-columns: minmax(200px, 248px) minmax(0, 1fr);
+    grid-template-areas:
+      "center center"
+      "left right";
+    gap: 20px 24px;
+  }
+
+  .layout-left {
+    grid-area: left;
+  }
+
+  .layout-center {
+    grid-area: center;
+  }
+
+  .layout-right {
+    grid-area: right;
+  }
+
+  .box-stage {
+    max-width: 560px;
+  }
+
+  .box-button {
+    font-size: clamp(16px, 2.4vw, 24px);
+  }
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    padding: 16px 14px 28px;
+  }
+
+  .app-title {
+    font-size: 24px;
+  }
+
+  .hint-bar {
+    font-size: 18px;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "center"
+      "right"
+      "left";
+    gap: 18px;
+  }
+
+  .box-stage {
+    max-width: none;
+  }
+
+  .offer-value {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 480px) {
+  .actions {
+    grid-template-columns: 1fr;
+  }
+
+  .settlement-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dialog-form {
+    padding: 18px;
+  }
+
+  .box-grid {
+    gap: 5px;
+  }
+
+  .prize-panel .prize-cell {
+    font-size: 14px;
+  }
+}
