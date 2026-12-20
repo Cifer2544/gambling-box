@@ -9,6 +9,7 @@ from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
+    QDialog,
     QFrame,
     QGridLayout,
     QGroupBox,
@@ -55,6 +56,14 @@ QLabel#hintLabel {
     color: #475569;
     font-size: 14px;
     font-weight: 600;
+}
+QDialog {
+    background-color: #f4f6fb;
+}
+QLabel#dialogTitle {
+    color: #0f172a;
+    font-size: 20px;
+    font-weight: 800;
 }
 QGroupBox {
     background-color: #ffffff;
@@ -119,6 +128,15 @@ QLabel#infoValue {
     color: #0f172a;
     font-size: 16px;
     font-weight: 700;
+}
+QLabel#infoValue[tone="profit"] {
+    color: #16a34a;
+}
+QLabel#infoValue[tone="loss"] {
+    color: #dc2626;
+}
+QLabel#infoValue[tone="neutral"] {
+    color: #475569;
 }
 QFrame#offerCard {
     background-color: #eff6ff;
@@ -376,6 +394,171 @@ class HistoryPanel(QGroupBox):
             self.list_widget.addItem(QListWidgetItem(text))
 
 
+class FinalDecisionDialog(QDialog):
+    """第 6 轮最后 1 个场上箱子的终局二选一对话框。"""
+
+    def __init__(self, offer_text: str, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.choice: Optional[str] = None
+        self.setWindowTitle("终局决定")
+        self.setModal(True)
+        self.setMinimumWidth(360)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
+
+        title = QLabel("终局决定")
+        title.setObjectName("dialogTitle")
+        layout.addWidget(title)
+
+        desc = QLabel("第 6 轮只剩最后 1 个场上箱子，请选择：")
+        desc.setObjectName("infoKey")
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        offer_title = QLabel("当前报价")
+        offer_title.setObjectName("offerTitle")
+        layout.addWidget(offer_title)
+        offer_value = QLabel(offer_text)
+        offer_value.setObjectName("offerValue")
+        layout.addWidget(offer_value)
+
+        note = QLabel(
+            "接受报价需二次确认；确认开箱将直接结算玩家箱真实金额，不再产生新报价。"
+        )
+        note.setObjectName("infoKey")
+        note.setWordWrap(True)
+        layout.addWidget(note)
+
+        button_row = QHBoxLayout()
+        button_row.setSpacing(10)
+        self.accept_button = QPushButton("接受报价")
+        self.accept_button.setObjectName("acceptButton")
+        self.accept_button.clicked.connect(lambda: self._choose("accept"))
+        self.open_button = QPushButton("确认开箱")
+        self.open_button.setObjectName("newGameButton")
+        self.open_button.clicked.connect(lambda: self._choose("open"))
+        for button in (self.accept_button, self.open_button):
+            button.setMinimumHeight(42)
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        button_row.addWidget(self.accept_button, 1)
+        button_row.addWidget(self.open_button, 1)
+        layout.addLayout(button_row)
+
+    def _choose(self, choice: str) -> None:
+        self.choice = choice
+        self.accept()
+
+
+class SettlementDialog(QDialog):
+    """结算界面：完整展示成交结果、玩家箱真实金额、盈亏与轮末报价。"""
+
+    def __init__(self, settlement: Settlement, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("游戏结算")
+        self.setModal(True)
+        self.setMinimumWidth(420)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 18)
+        layout.setSpacing(12)
+
+        title = QLabel("游戏结算")
+        title.setObjectName("dialogTitle")
+        layout.addWidget(title)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(8)
+        self.value_labels: Dict[str, QLabel] = {}
+        rows = (
+            ("dealt", "是否成交"),
+            ("deal_round", "成交轮次"),
+            ("winnings", "获得金额"),
+            ("player", "玩家箱真实金额"),
+            ("profit_loss", "盈亏对比"),
+            ("highest", "历史最高报价"),
+        )
+        for row, (key, text) in enumerate(rows):
+            key_label = QLabel(text)
+            key_label.setObjectName("infoKey")
+            value_label = QLabel()
+            value_label.setObjectName("infoValue")
+            value_label.setAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
+            grid.addWidget(key_label, row, 0)
+            grid.addWidget(value_label, row, 1)
+            self.value_labels[key] = value_label
+        grid.setColumnStretch(1, 1)
+        layout.addLayout(grid)
+
+        offers_title = QLabel("轮末报价")
+        offers_title.setObjectName("infoKey")
+        layout.addWidget(offers_title)
+
+        self.offers_list = QListWidget()
+        self.offers_list.setObjectName("historyList")
+        self.offers_list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.offers_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.offers_list.setMaximumHeight(140)
+        layout.addWidget(self.offers_list)
+
+        button_row = QHBoxLayout()
+        button_row.setSpacing(10)
+        self.close_button = QPushButton("关闭")
+        self.close_button.setObjectName("newGameButton")
+        self.close_button.clicked.connect(self.reject)
+        self.new_game_button = QPushButton("再来一局")
+        self.new_game_button.setObjectName("acceptButton")
+        self.new_game_button.clicked.connect(self.accept)
+        for button in (self.close_button, self.new_game_button):
+            button.setMinimumHeight(42)
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        button_row.addWidget(self.close_button, 1)
+        button_row.addWidget(self.new_game_button, 1)
+        layout.addLayout(button_row)
+
+        self._fill(settlement)
+
+    def _fill(self, settlement: Settlement) -> None:
+        self.value_labels["dealt"].setText(
+            "是（接受报价）" if settlement.dealt else "否（第 6 轮开箱结算）"
+        )
+        self.value_labels["deal_round"].setText(
+            str(settlement.deal_round) if settlement.deal_round is not None else "无"
+        )
+        self.value_labels["winnings"].setText(format_money(settlement.winnings))
+        self.value_labels["player"].setText(format_money(settlement.player_box_amount))
+        profit_label = self.value_labels["profit_loss"]
+        profit_label.setText(format_profit_loss(settlement.profit_loss))
+        if settlement.profit_loss > 0:
+            profit_label.setProperty("tone", "profit")
+        elif settlement.profit_loss < 0:
+            profit_label.setProperty("tone", "loss")
+        else:
+            profit_label.setProperty("tone", "neutral")
+        repolish(profit_label)
+        self.value_labels["highest"].setText(
+            format_integer(settlement.highest_offer)
+            if settlement.highest_offer is not None
+            else "-"
+        )
+        if settlement.round_end_offers:
+            for offer in settlement.round_end_offers:
+                self.offers_list.addItem(
+                    QListWidgetItem(
+                        f"第 {offer.round_number} 轮（{format_ratio(offer.ratio)}）"
+                        f"  {format_integer(offer.offer)}"
+                    )
+                )
+        else:
+            item = QListWidgetItem("暂无（未完成任何轮次）")
+            item.setForeground(QColor("#94a3b8"))
+            self.offers_list.addItem(item)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, engine: Optional[GameEngine] = None) -> None:
         super().__init__()
@@ -511,21 +694,9 @@ class MainWindow(QMainWindow):
 
     # ---------- 弹窗 ----------
     def _ask_final_choice(self, offer_text: str) -> Optional[str]:
-        box = QMessageBox(self)
-        box.setWindowTitle("终局决定")
-        box.setText(
-            f"当前报价：{offer_text}\n\n"
-            "接受报价，或确认开箱直接结算玩家箱真实金额。"
-        )
-        accept_button = box.addButton("接受报价", QMessageBox.ButtonRole.AcceptRole)
-        open_button = box.addButton("确认开箱", QMessageBox.ButtonRole.ActionRole)
-        box.exec()
-        clicked = box.clickedButton()
-        if clicked is accept_button:
-            return "accept"
-        if clicked is open_button:
-            return "open"
-        return None
+        dialog = FinalDecisionDialog(offer_text, self)
+        dialog.exec()
+        return dialog.choice
 
     def _confirm(self, text: str) -> bool:
         answer = QMessageBox.question(self, "确认成交", text)
@@ -540,29 +711,9 @@ class MainWindow(QMainWindow):
     def _show_settlement(self, settlement: Optional[Settlement]) -> None:
         if settlement is None:
             return
-        lines = [
-            f"是否成交：{'是（接受报价）' if settlement.dealt else '否（第 6 轮开箱结算）'}",
-            f"成交轮次：{settlement.deal_round if settlement.deal_round is not None else '无'}",
-            f"获得金额：{format_money(settlement.winnings)}",
-            f"玩家箱真实金额：{format_money(settlement.player_box_amount)}",
-            f"盈亏对比：{format_profit_loss(settlement.profit_loss)}",
-            "历史最高报价："
-            + (
-                format_integer(settlement.highest_offer)
-                if settlement.highest_offer is not None
-                else "-"
-            ),
-        ]
-        if settlement.round_end_offers:
-            lines.append("轮末报价：")
-            lines.extend(
-                f"第 {offer.round_number} 轮（{format_ratio(offer.ratio)}）"
-                f"{format_integer(offer.offer)}"
-                for offer in settlement.round_end_offers
-            )
-        else:
-            lines.append("轮末报价：暂无")
-        QMessageBox.information(self, "游戏结算", "\n".join(lines))
+        dialog = SettlementDialog(settlement, self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._on_new_game_clicked()
 
     # ---------- 刷新 ----------
     def refresh_ui(self) -> None:
