@@ -33,7 +33,6 @@ from engine import (
     PrizeBoardItem,
     RoundEndOffer,
     Settlement,
-    format_amount,
     format_integer,
     format_ratio,
 )
@@ -113,11 +112,21 @@ QPushButton#boxButton:hover {
 QPushButton#boxButton:pressed {
     background-color: #dbeafe;
 }
+QPushButton#boxButton:disabled {
+    background-color: #e2e8f0;
+    border-color: #cbd5e1;
+    color: #94a3b8;
+}
 QPushButton#boxButton[state="opened"] {
     background-color: #e2e8f0;
     border-color: #cbd5e1;
     color: #64748b;
     font-size: 15px;
+}
+QPushButton#boxButton[state="locked"] {
+    background-color: #f1f5f9;
+    border-color: #e2e8f0;
+    color: #cbd5e1;
 }
 QLabel#infoKey {
     color: #64748b;
@@ -142,6 +151,10 @@ QFrame#offerCard {
     background-color: #eff6ff;
     border: 1px solid #bfdbfe;
     border-radius: 10px;
+}
+QFrame#offerCard[active="true"] {
+    background-color: #dbeafe;
+    border: 2px solid #2563eb;
 }
 QLabel#offerTitle {
     color: #1d4ed8;
@@ -177,6 +190,9 @@ QPushButton#acceptButton {
 QPushButton#acceptButton:hover {
     background-color: #1d4ed8;
 }
+QPushButton#acceptButton:pressed {
+    background-color: #1e40af;
+}
 QPushButton#acceptButton:disabled {
     background-color: #cbd5e1;
     color: #f1f5f9;
@@ -193,6 +209,9 @@ QPushButton#newGameButton {
 QPushButton#newGameButton:hover {
     background-color: #f1f5f9;
     border-color: #94a3b8;
+}
+QPushButton#newGameButton:pressed {
+    background-color: #e2e8f0;
 }
 """
 
@@ -233,7 +252,7 @@ class PrizeBoardWidget(QGroupBox):
         columns = (PRIZES[:PRIZE_BOARD_ROWS], PRIZES[PRIZE_BOARD_ROWS:])
         for column, amounts in enumerate(columns):
             for row, amount in enumerate(amounts):
-                label = QLabel(format_amount(amount))
+                label = QLabel(format_money(amount))
                 label.setObjectName("prizeCell")
                 label.setProperty("state", "available")
                 label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -296,13 +315,13 @@ class BoxGridWidget(QGroupBox):
         for box in boxes:
             button = self.buttons[box.box_id]
             if box.opened and box.amount is not None:
-                button.setText(format_amount(box.amount))
+                button.setText(format_money(box.amount))
                 button.setEnabled(False)
                 self._set_state(button, "opened")
             else:
                 button.setText(str(box.box_id))
                 button.setEnabled(clickable)
-                self._set_state(button, "idle")
+                self._set_state(button, "idle" if clickable else "locked")
 
     def _set_state(self, button: QPushButton, state: str) -> None:
         button.setProperty("state", state)
@@ -337,8 +356,10 @@ class InfoPanel(QGroupBox):
             layout.addWidget(value_label, row, 1)
             self.values[key] = value_label
 
-        offer_card = QFrame()
-        offer_card.setObjectName("offerCard")
+        self.offer_card = QFrame()
+        self.offer_card.setObjectName("offerCard")
+        self.offer_card.setProperty("active", "false")
+        offer_card = self.offer_card
         offer_layout = QVBoxLayout(offer_card)
         offer_layout.setContentsMargins(12, 10, 12, 10)
         offer_layout.setSpacing(2)
@@ -362,6 +383,7 @@ class InfoPanel(QGroupBox):
         ratio_text: str,
         offer_text: str,
         highest_text: str,
+        offer_active: bool = False,
     ) -> None:
         self.values["round"].setText(round_text)
         self.values["progress"].setText(progress_text)
@@ -369,6 +391,8 @@ class InfoPanel(QGroupBox):
         self.values["ratio"].setText(ratio_text)
         self.values["highest"].setText(highest_text)
         self.offer_value.setText(offer_text)
+        self.offer_card.setProperty("active", "true" if offer_active else "false")
+        repolish(self.offer_card)
 
 
 class HistoryPanel(QGroupBox):
@@ -768,6 +792,7 @@ class MainWindow(QMainWindow):
             ratio_text=ratio_text,
             offer_text=offer_text,
             highest_text=highest_text,
+            offer_active=snap.can_accept_offer,
         )
 
     def _round_offer_texts(self, offers: Sequence[RoundEndOffer]) -> Sequence[str]:

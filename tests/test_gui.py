@@ -45,8 +45,8 @@ class GuiIntegrationTests(unittest.TestCase):
         return next(b for b in snap.boxes if not b.opened)
 
     def test_initial_select_state(self):
+        from app import format_money
         from config import PRIZES
-        from engine import format_amount
 
         window = self.make_window()
         self.assertEqual(window.engine.state, window.engine.STATE_SELECT)
@@ -65,7 +65,7 @@ class GuiIntegrationTests(unittest.TestCase):
         self.assertEqual(window.info_panel.offer_value.text(), "-")
         for amount in PRIZES:
             label = window.prize_board.cells[amount]
-            self.assertEqual(label.text(), format_amount(amount))
+            self.assertEqual(label.text(), format_money(amount))
             self.assertEqual(label.property("state"), "available")
         history = window.history_panel.list_widget
         self.assertEqual(history.count(), 1)
@@ -111,7 +111,7 @@ class GuiIntegrationTests(unittest.TestCase):
         self.assertFalse(window.accept_button.isEnabled())
 
     def test_open_box_updates_ui(self):
-        from engine import format_amount
+        from app import format_money
 
         window = self.make_window(seed=7)
         window._on_box_clicked(1)
@@ -121,7 +121,7 @@ class GuiIntegrationTests(unittest.TestCase):
         self.assertTrue(opened.opened)
 
         button = window.box_grid.buttons[2]
-        self.assertEqual(button.text(), format_amount(opened.amount))
+        self.assertEqual(button.text(), format_money(opened.amount))
         self.assertFalse(button.isEnabled())
         self.assertEqual(button.property("state"), "opened")
         self.assertEqual(window.info_panel.values["progress"].text(), "1 / 8")
@@ -374,6 +374,50 @@ class GuiIntegrationTests(unittest.TestCase):
         fake_dialog.exec.assert_called_once()
         self.assertEqual(window.engine.state, window.engine.STATE_SELECT)
         self.assertFalse(window.accept_button.isEnabled())
+
+    # ---------- 样式与边界 ----------
+    def test_box_grid_layout_is_5_by_5(self):
+        window = self.make_window()
+        grid = window.box_grid.layout()
+        self.assertIsInstance(grid, QGridLayout)
+        self.assertEqual(grid.rowCount(), 5)
+        self.assertEqual(grid.columnCount(), 5)
+        for box_id in (1, 5, 6, 21, 25):
+            button = window.box_grid.buttons[box_id]
+            row, column = grid.getItemPosition(grid.indexOf(button))[:2]
+            self.assertEqual(row, (box_id - 1) // 5)
+            self.assertEqual(column, (box_id - 1) % 5)
+
+    def test_board_labels_use_thousand_separators(self):
+        window = self.make_window()
+        cells = window.prize_board.cells
+        self.assertEqual(cells[Decimal("0.01")].text(), "0.01")
+        self.assertEqual(cells[Decimal("1000")].text(), "1,000")
+        self.assertEqual(cells[Decimal("1000000")].text(), "1,000,000")
+
+    def test_unopened_boxes_locked_after_game_over(self):
+        window = self.make_window(seed=7)
+        self._settle_via_accept(window)
+        snap = window.engine.snapshot()
+        self.assertEqual(snap.state, window.engine.STATE_OVER)
+        unopened = [box for box in snap.boxes if not box.opened]
+        self.assertEqual(len(unopened), 24)
+        for box in unopened[:3]:
+            button = window.box_grid.buttons[box.box_id]
+            self.assertFalse(button.isEnabled())
+            self.assertEqual(button.property("state"), "locked")
+
+    def test_offer_card_highlight_follows_can_accept(self):
+        window = self.make_window(seed=7)
+        window._on_box_clicked(1)
+        self.assertEqual(window.info_panel.offer_card.property("active"), "false")
+        window._on_box_clicked(2)
+        self.assertEqual(window.info_panel.offer_card.property("active"), "true")
+        with mock.patch.object(window, "_confirm", return_value=True), mock.patch.object(
+            window, "_show_settlement"
+        ):
+            window._on_accept_clicked()
+        self.assertEqual(window.info_panel.offer_card.property("active"), "false")
 
 
 if __name__ == "__main__":
