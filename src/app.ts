@@ -1,9 +1,12 @@
 import {
+  ActionStatus,
   GameEngine,
   formatAmount,
   formatInteger,
   formatRatio,
   type GameSnapshot,
+  type RoundEndOffer,
+  type Settlement,
 } from './engine';
 import { createApp, type AppElements } from './ui';
 
@@ -24,6 +27,10 @@ export class GameApp {
   private readonly prizeCells = new Map<number, HTMLElement>();
   private readonly confirmCancelButton: HTMLButtonElement;
   private readonly confirmOkButton: HTMLButtonElement;
+  private readonly finalAcceptButton: HTMLButtonElement;
+  private readonly finalOpenButton: HTMLButtonElement;
+  private readonly settlementCloseButton: HTMLButtonElement;
+  private readonly settlementNewGameButton: HTMLButtonElement;
 
   constructor(engine: GameEngine, elements: AppElements) {
     this.engine = engine;
@@ -34,9 +41,17 @@ export class GameApp {
       'confirm-cancel',
     );
     this.confirmOkButton = this.findDialogButton(elements.confirmDialog, 'confirm-ok');
+    this.finalAcceptButton = this.findDialogButton(elements.finalDialog, 'final-accept');
+    this.finalOpenButton = this.findDialogButton(elements.finalDialog, 'final-open');
+    this.settlementCloseButton = this.findDialogButton(
+      elements.settlementDialog,
+      'settlement-close',
+    );
+    this.settlementNewGameButton = this.findDialogButton(
+      elements.settlementDialog,
+      'settlement-new-game',
+    );
     this.bindEvents();
-    // 「再来一局」在第 4 步接入
-    this.elements.newGameButton.disabled = true;
     this.refresh();
   }
 
@@ -47,7 +62,14 @@ export class GameApp {
     this.renderBoxes(snapshot);
     this.renderPrizeBoard(snapshot);
     this.renderHistory(snapshot);
-    this.elements.acceptButton.disabled = !snapshot.canAcceptOffer;
+
+    const locked = !snapshot.canAcceptOffer;
+    this.elements.acceptButton.disabled = locked;
+    this.elements.acceptWrap.dataset.locked = String(locked);
+    this.elements.acceptWrap.dataset.tip = String(
+      locked && snapshot.state !== 'GAME_OVER',
+    );
+    delete this.elements.acceptWrap.dataset.showTip;
   }
 
   private collectElements(): void {
@@ -72,10 +94,23 @@ export class GameApp {
   private bindEvents(): void {
     this.elements.boxGrid.addEventListener('click', (event) => this.handleBoxClick(event));
     this.elements.acceptButton.addEventListener('click', () => this.handleAcceptClick());
+    this.elements.acceptWrap.addEventListener('click', () =>
+      this.handleAcceptWrapClick(),
+    );
+    this.elements.newGameButton.addEventListener('click', () => this.handleNewGame());
     this.confirmCancelButton.addEventListener('click', () =>
       this.closeDialog(this.elements.confirmDialog),
     );
     this.confirmOkButton.addEventListener('click', () => this.handleConfirmAccept());
+    this.finalAcceptButton.addEventListener('click', () => this.handleFinalAccept());
+    this.finalOpenButton.addEventListener('click', () => this.handleFinalOpen());
+    this.settlementCloseButton.addEventListener('click', () =>
+      this.closeDialog(this.elements.settlementDialog),
+    );
+    this.settlementNewGameButton.addEventListener('click', () => {
+      this.closeDialog(this.elements.settlementDialog);
+      this.handleNewGame();
+    });
   }
 
   private handleBoxClick(event: Event): void {
@@ -103,8 +138,11 @@ export class GameApp {
       const result = this.engine.openBox(boxId);
       if (result.ok) {
         this.refresh();
+        return;
       }
-      // FINAL_DECISION_REQUIRED 的终局二选一弹窗在第 4 步接入
+      if (result.status === ActionStatus.FINAL_DECISION_REQUIRED) {
+        this.showFinalDecisionDialog();
+      }
     }
   }
 
@@ -117,19 +155,96 @@ export class GameApp {
     this.openDialog(this.elements.confirmDialog);
   }
 
+  private handleAcceptWrapClick(): void {
+    const snapshot = this.engine.snapshot();
+    if (snapshot.canAcceptOffer || snapshot.state === 'GAME_OVER') {
+      return;
+    }
+    this.elements.hint.textContent = '至少开一个箱子才能接受报价哦~';
+    this.elements.acceptWrap.dataset.showTip = 'true';
+  }
+
   private handleConfirmAccept(): void {
     this.closeDialog(this.elements.confirmDialog);
     const result = this.engine.acceptOffer(true);
     if (result.ok) {
       this.refresh();
-      // 结构化结算弹窗与「再来一局」在第 4 步接入
+      if (result.settlement) {
+        this.showSettlementDialog(result.settlement);
+      }
     }
+  }
+
+  private showFinalDecisionDialog(): void {
+    const snapshot = this.engine.snapshot();
+    if (!snapshot.finalDecisionAvailable || snapshot.offer === null) {
+      return;
+    }
+    this.elements.finalOffer.textContent = `当前报价：${formatInteger(snapshot.offer)}`;
+    this.openDialog(this.elements.finalDialog);
+  }
+
+  private handleFinalAccept(): void {
+    this.closeDialog(this.elements.finalDialog);
+    this.handleAcceptClick();
+  }
+
+  private handleFinalOpen(): void {
+    this.closeDialog(this.elements.finalDialog);
+    const snapshot = this.engine.snapshot();
+    if (!snapshot.finalDecisionAvailable) {
+      return;
+    }
+    const lastBox = snapshot.boxes.find((box) => !box.opened);
+    if (!lastBox) {
+      return;
+    }
+    const result = this.engine.finalOpenAndSettle(lastBox.boxId);
+    if (result.ok) {
+      this.refresh();
+      if (result.settlement) {
+        this.showSettlementDialog(result.settlement);
+      }
+    }
+  }
+
+  private handleNewGame(): void {
+    this.closeDialog(this.elements.confirmDialog);
+    this.closeDialog(this.elements.finalDialog);
+    this.closeDialog(this.elements.settlementDialog);
+    this.engine.newGame();
+    this.refresh();
+  }
+
+  private showSettlementDialog(settlement: Settlement): void {
+    const fields = this.elements.settlement;
+    fields.dealt.textContent = settlement.dealt ? '是（接受报价）' : '否（终局开箱）';
+    fields['deal-round'].textContent =
+      settlement.dealRound === null ? '无' : `第 ${settlement.dealRound} 轮`;
+    fields.winnings.textContent = formatAmount(settlement.winnings);
+    fields.player.textContent = formatAmount(settlement.playerBoxAmount);
+    fields['profit-loss'].textContent = formatProfitLoss(settlement.profitLoss);
+    const tone =
+      settlement.profitLoss > 0
+        ? 'profit'
+        : settlement.profitLoss < 0
+          ? 'loss'
+          : 'neutral';
+    fields['profit-loss'].dataset.tone = tone;
+    fields.highest.textContent =
+      settlement.highestOffer === null ? '—' : formatInteger(settlement.highestOffer);
+    this.renderOfferList(
+      this.elements.settlementOffers,
+      settlement.roundEndOffers,
+      '暂无（未完成任何轮次）',
+    );
+    this.openDialog(this.elements.settlementDialog);
   }
 
   private renderHint(snapshot: GameSnapshot): void {
     const { hint } = this.elements;
     if (snapshot.state === 'SELECT_BOX') {
-      hint.textContent = '请选择 1 个箱子作为你的隐藏玩家箱。';
+      hint.textContent = '请选择 1 个箱子作为最终金额';
       return;
     }
     if (snapshot.state === 'GAME_OVER') {
@@ -227,23 +342,34 @@ export class GameApp {
   }
 
   private renderHistory(snapshot: GameSnapshot): void {
-    const { historyList } = this.elements;
-    historyList.replaceChildren();
-    if (snapshot.roundEndOffers.length === 0) {
+    this.renderOfferList(
+      this.elements.historyList,
+      snapshot.roundEndOffers,
+      '暂无（完成整轮后记录）',
+    );
+  }
+
+  private renderOfferList(
+    list: HTMLUListElement,
+    offers: RoundEndOffer[],
+    emptyText: string,
+  ): void {
+    list.replaceChildren();
+    if (offers.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'history-empty';
-      empty.textContent = '暂无（完成整轮后记录）';
-      historyList.append(empty);
+      empty.textContent = emptyText;
+      list.append(empty);
       return;
     }
-    for (const record of snapshot.roundEndOffers) {
+    for (const record of offers) {
       const item = document.createElement('li');
       const label = document.createElement('span');
       label.textContent = `第 ${record.roundNumber} 轮（${record.ratio.label}）`;
       const value = document.createElement('span');
       value.textContent = formatInteger(record.offer);
       item.append(label, value);
-      historyList.append(item);
+      list.append(item);
     }
   }
 

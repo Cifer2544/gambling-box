@@ -23,7 +23,9 @@ export interface AppElements {
   info: Record<InfoField, HTMLElement>;
   offerCard: HTMLDivElement;
   historyList: HTMLUListElement;
+  acceptWrap: HTMLDivElement;
   acceptButton: HTMLButtonElement;
+  acceptTip: HTMLSpanElement;
   newGameButton: HTMLButtonElement;
   confirmDialog: HTMLDialogElement;
   confirmMessage: HTMLParagraphElement;
@@ -50,12 +52,9 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
 }
 
 function buildPrizePanel(): { panel: HTMLElement; board: HTMLDivElement } {
-  const panel = createElement('section', 'panel prize-panel');
+  const panel = createElement('section', 'prize-panel');
   const header = createElement('div', 'panel-header');
-  header.append(
-    createElement('h2', 'panel-title', '奖池金额板'),
-    createElement('span', 'panel-meta', '2 列 × 13 行'),
-  );
+  header.append(createElement('h2', 'panel-title', '奖池金额板'));
 
   const board = createElement('div', 'prize-board');
   board.id = 'prize-board';
@@ -73,14 +72,8 @@ function buildPrizePanel(): { panel: HTMLElement; board: HTMLDivElement } {
   return { panel, board };
 }
 
-function buildBoxPanel(): { panel: HTMLElement; grid: HTMLDivElement } {
-  const panel = createElement('section', 'panel box-panel');
-  const header = createElement('div', 'panel-header');
-  header.append(
-    createElement('h2', 'panel-title', '场上箱子'),
-    createElement('span', 'panel-meta', '1 ~ 25 号'),
-  );
-
+function buildBoxStage(): { stage: HTMLElement; grid: HTMLDivElement } {
+  const stage = createElement('section', 'box-stage');
   const grid = createElement('div', 'box-grid');
   grid.id = 'box-grid';
   for (let id = 1; id <= BOX_COUNT; id++) {
@@ -90,8 +83,8 @@ function buildBoxPanel(): { panel: HTMLElement; grid: HTMLDivElement } {
     button.setAttribute('aria-label', `箱子 ${id}`);
     grid.append(button);
   }
-  panel.append(header, grid);
-  return { panel, grid };
+  stage.append(grid);
+  return { stage, grid };
 }
 
 function buildInfoPanel(): {
@@ -99,7 +92,7 @@ function buildInfoPanel(): {
   info: Record<InfoField, HTMLElement>;
   offerCard: HTMLDivElement;
 } {
-  const panel = createElement('section', 'panel info-panel');
+  const panel = createElement('section', 'info-panel');
   panel.append(createElement('h2', 'panel-title', '当前信息'));
 
   const infoGrid = createElement('div', 'info-grid');
@@ -131,7 +124,7 @@ function buildInfoPanel(): {
 }
 
 function buildHistoryPanel(): { panel: HTMLElement; list: HTMLUListElement } {
-  const panel = createElement('section', 'panel history-panel');
+  const panel = createElement('section', 'history-panel');
   panel.append(createElement('h2', 'panel-title', '轮末报价记录'));
   const list = createElement('ul', 'history-list');
   list.id = 'history-list';
@@ -262,39 +255,52 @@ export function createApp(root: HTMLElement): AppElements {
   const header = createElement('header', 'app-header');
   const titleWrap = createElement('div', 'app-title-wrap');
   titleWrap.append(
-    createElement('h1', 'app-title', '箱子报价'),
-    createElement('p', 'app-subtitle', '26 个固定奖池 · 6 轮开箱 · 接受报价或坚持开箱'),
+    createElement('h1', 'app-title', 'Gambling Box'),
+    createElement('p', 'app-subtitle', '26 个固定奖池 · 6 轮开箱 · 随时接受报价'),
   );
-  header.append(titleWrap, createElement('span', 'app-badge', 'Web 版 · 离线单机'));
+  header.append(titleWrap);
 
-  const hint = createElement('p', 'hint-bar', '请选择 1 个箱子作为你的隐藏玩家箱。');
+  const hint = createElement('p', 'hint-bar', '请选择 1 个箱子作为最终金额');
   hint.id = 'hint';
   hint.setAttribute('role', 'status');
 
   const prize = buildPrizePanel();
-  const box = buildBoxPanel();
+  const box = buildBoxStage();
   const info = buildInfoPanel();
   const history = buildHistoryPanel();
 
   const actions = createElement('div', 'actions');
+  const acceptWrap = createElement('div', 'accept-wrap');
+  acceptWrap.dataset.locked = 'true';
+  acceptWrap.dataset.tip = 'true';
   const acceptButton = createElement('button', 'button primary', '接受当前报价');
   acceptButton.type = 'button';
   acceptButton.id = 'accept-button';
   acceptButton.dataset.action = 'accept';
   acceptButton.disabled = true;
+  const acceptTip = createElement(
+    'span',
+    'accept-tip',
+    '至少开一个箱子才能接受报价哦~',
+  );
+  acceptTip.id = 'accept-tip';
+  acceptTip.setAttribute('role', 'tooltip');
+  acceptWrap.append(acceptButton, acceptTip);
   const newGameButton = createElement('button', 'button secondary', '再来一局');
   newGameButton.type = 'button';
   newGameButton.id = 'new-game-button';
   newGameButton.dataset.action = 'new-game';
-  actions.append(acceptButton, newGameButton);
+  actions.append(acceptWrap, newGameButton);
 
-  const left = createElement('div', 'layout-left');
-  left.append(prize.panel, box.panel);
+  const left = createElement('aside', 'layout-left');
+  left.append(prize.panel);
+  const center = createElement('section', 'layout-center');
+  center.append(box.stage);
   const right = createElement('aside', 'layout-right');
   right.append(info.panel, history.panel, actions);
 
   const layout = createElement('main', 'layout');
-  layout.append(left, right);
+  layout.append(left, center, right);
 
   const confirm = buildConfirmDialog();
   const finalChoice = buildFinalDialog();
@@ -317,7 +323,9 @@ export function createApp(root: HTMLElement): AppElements {
     info: info.info,
     offerCard: info.offerCard,
     historyList: history.list,
+    acceptWrap,
     acceptButton,
+    acceptTip,
     newGameButton,
     confirmDialog: confirm.dialog,
     confirmMessage: confirm.message,
