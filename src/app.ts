@@ -32,6 +32,8 @@ export class GameApp {
   private readonly finalOpenButton: HTMLButtonElement;
   private readonly settlementCloseButton: HTMLButtonElement;
   private readonly settlementNewGameButton: HTMLButtonElement;
+  private readonly historyButton: HTMLButtonElement;
+  private readonly historyCloseButton: HTMLButtonElement;
 
   constructor(engine: GameEngine, elements: AppElements) {
     this.engine = engine;
@@ -52,6 +54,11 @@ export class GameApp {
       elements.settlementDialog,
       'settlement-new-game',
     );
+    this.historyButton = elements.historyButton;
+    this.historyCloseButton = this.findDialogButton(
+      elements.historyDialog,
+      'history-close',
+    );
     this.bindEvents();
     this.refresh();
   }
@@ -62,7 +69,11 @@ export class GameApp {
     this.renderInfo(snapshot);
     this.renderBoxes(snapshot);
     this.renderPrizeBoard(snapshot);
-    this.renderHistory(snapshot);
+    this.renderOfferList(
+      this.elements.historyDialogList,
+      snapshot.roundEndOffers,
+      '暂无（完成整轮后记录）',
+    );
 
     const locked = !snapshot.canAcceptOffer;
     this.elements.acceptButton.disabled = locked;
@@ -112,6 +123,10 @@ export class GameApp {
       this.closeDialog(this.elements.settlementDialog);
       this.handleNewGame();
     });
+    this.historyButton.addEventListener('click', () => this.openHistoryDialog());
+    this.historyCloseButton.addEventListener('click', () =>
+      this.closeDialog(this.elements.historyDialog),
+    );
   }
 
   private handleBoxClick(event: Event): void {
@@ -213,10 +228,21 @@ export class GameApp {
     this.closeDialog(this.elements.confirmDialog);
     this.closeDialog(this.elements.finalDialog);
     this.closeDialog(this.elements.settlementDialog);
+    this.closeDialog(this.elements.historyDialog);
     this.engine.newGame();
     this.refresh();
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
+  }
+
+  private openHistoryDialog(): void {
+    const snapshot = this.engine.snapshot();
+    this.renderOfferList(
+      this.elements.historyDialogList,
+      snapshot.roundEndOffers,
+      '暂无（完成整轮后记录）',
+    );
+    this.openDialog(this.elements.historyDialog);
   }
 
   private showSettlementDialog(settlement: Settlement): void {
@@ -286,15 +312,6 @@ export class GameApp {
 
   private renderInfo(snapshot: GameSnapshot): void {
     const { info, offerCard } = this.elements;
-    const selecting = snapshot.state === 'SELECT_BOX';
-    info.round.textContent =
-      selecting || snapshot.roundNumber === null
-        ? '—'
-        : `${snapshot.roundNumber} / ${snapshot.totalRounds}`;
-    info.progress.textContent =
-      selecting || snapshot.roundTarget === null
-        ? '—'
-        : `${snapshot.openedThisRound} / ${snapshot.roundTarget}`;
     info.expectation.textContent =
       snapshot.expectation === null ? '—' : formatInteger(snapshot.expectation);
     info.ratio.textContent =
@@ -344,14 +361,6 @@ export class GameApp {
         cell.dataset.state = 'available';
       }
     }
-  }
-
-  private renderHistory(snapshot: GameSnapshot): void {
-    this.renderOfferList(
-      this.elements.historyList,
-      snapshot.roundEndOffers,
-      '暂无（完成整轮后记录）',
-    );
   }
 
   private renderOfferList(

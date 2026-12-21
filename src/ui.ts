@@ -6,7 +6,7 @@ import {
 } from './config';
 import { formatAmount } from './engine';
 
-export type InfoField = 'round' | 'progress' | 'expectation' | 'ratio' | 'offer' | 'highest';
+export type InfoField = 'expectation' | 'ratio' | 'offer' | 'highest';
 
 export type SettlementField =
   | 'dealt'
@@ -22,7 +22,9 @@ export interface AppElements {
   boxGrid: HTMLDivElement;
   info: Record<InfoField, HTMLElement>;
   offerCard: HTMLDivElement;
-  historyList: HTMLUListElement;
+  historyButton: HTMLButtonElement;
+  historyDialog: HTMLDialogElement;
+  historyDialogList: HTMLUListElement;
   acceptWrap: HTMLDivElement;
   acceptButton: HTMLButtonElement;
   acceptTip: HTMLSpanElement;
@@ -59,14 +61,16 @@ function buildPrizePanel(): { panel: HTMLElement; board: HTMLDivElement } {
   const board = createElement('div', 'prize-board');
   board.id = 'prize-board';
   for (let row = 0; row < PRIZE_BOARD_ROWS; row++) {
+    const rowNode = createElement('div', 'prize-row');
     for (let column = 0; column < PRIZE_BOARD_COLUMNS; column++) {
       const amount = PRIZES[column * PRIZE_BOARD_ROWS + row];
       const cell = createElement('div', 'prize-cell', formatAmount(amount));
       cell.dataset.amount = String(amount);
       cell.dataset.row = String(row);
       cell.dataset.column = String(column);
-      board.append(cell);
+      rowNode.append(cell);
     }
+    board.append(rowNode);
   }
   panel.append(header, board);
   return { panel, board };
@@ -93,7 +97,6 @@ function buildInfoPanel(): {
   offerCard: HTMLDivElement;
 } {
   const panel = createElement('section', 'info-panel');
-  panel.append(createElement('h2', 'panel-title', '当前信息'));
 
   const infoGrid = createElement('div', 'info-grid');
   const info = {} as Record<InfoField, HTMLElement>;
@@ -106,8 +109,6 @@ function buildInfoPanel(): {
     infoGrid.append(row);
     info[field] = value;
   };
-  addRow('轮次', 'round');
-  addRow('本轮进度', 'progress');
   addRow('当前期望', 'expectation');
   addRow('报价比例', 'ratio');
   addRow('历史最高报价', 'highest');
@@ -123,14 +124,39 @@ function buildInfoPanel(): {
   return { panel, info, offerCard };
 }
 
-function buildHistoryPanel(): { panel: HTMLElement; list: HTMLUListElement } {
-  const panel = createElement('section', 'history-panel');
-  panel.append(createElement('h2', 'panel-title', '报价记录'));
-  const list = createElement('ul', 'history-list');
-  list.id = 'history-list';
+function buildHistoryButton(): HTMLButtonElement {
+  const button = createElement('button', 'button secondary history-button', '报价记录');
+  button.type = 'button';
+  button.id = 'history-button';
+  button.dataset.action = 'history-open';
+  return button;
+}
+
+function buildHistoryDialog(): {
+  dialog: HTMLDialogElement;
+  list: HTMLUListElement;
+} {
+  const dialog = createElement('dialog', 'dialog dialog-wide');
+  dialog.id = 'history-dialog';
+  dialog.setAttribute('aria-labelledby', 'history-dialog-title');
+
+  const body = createElement('div', 'dialog-form');
+  const title = createElement('h2', 'dialog-title', '报价记录');
+  title.id = 'history-dialog-title';
+  const note = createElement('p', 'dialog-note', '每轮结束时记录的报价。');
+  const list = createElement('ul', 'history-list history-dialog-list');
+  list.dataset.dialog = 'history-list';
   list.append(createElement('li', 'history-empty', '暂无（完成整轮后记录）'));
-  panel.append(list);
-  return { panel, list };
+
+  const actions = createElement('div', 'dialog-actions');
+  const close = createElement('button', 'button secondary', '关闭');
+  close.type = 'button';
+  close.dataset.dialogAction = 'history-close';
+  actions.append(close);
+
+  body.append(title, note, list, actions);
+  dialog.append(body);
+  return { dialog, list };
 }
 
 function buildConfirmDialog(): {
@@ -249,6 +275,7 @@ function buildSettlementDialog(): {
 /** 构建静态 UI 骨架并挂载到 root，返回后续接入引擎所需的元素引用。 */
 export function createApp(root: HTMLElement): AppElements {
   root.replaceChildren();
+  root.classList.add('stage-viewport');
 
   const shell = createElement('div', 'app-shell');
 
@@ -267,13 +294,13 @@ export function createApp(root: HTMLElement): AppElements {
   const prize = buildPrizePanel();
   const box = buildBoxStage();
   const info = buildInfoPanel();
-  const history = buildHistoryPanel();
+  const historyButton = buildHistoryButton();
 
   const actions = createElement('div', 'actions');
   const acceptWrap = createElement('div', 'accept-wrap');
   acceptWrap.dataset.locked = 'true';
   acceptWrap.dataset.tip = 'true';
-  const acceptButton = createElement('button', 'button primary', '接受当前报价');
+  const acceptButton = createElement('button', 'button primary', '接受报价');
   acceptButton.type = 'button';
   acceptButton.id = 'accept-button';
   acceptButton.dataset.action = 'accept';
@@ -297,13 +324,14 @@ export function createApp(root: HTMLElement): AppElements {
   const center = createElement('section', 'layout-center');
   center.append(box.stage);
   const right = createElement('aside', 'layout-right');
-  right.append(info.panel, history.panel, actions);
+  right.append(info.panel, historyButton, actions);
 
   const layout = createElement('main', 'layout');
   layout.append(hint, left, center, right);
 
   const confirm = buildConfirmDialog();
   const finalChoice = buildFinalDialog();
+  const historyDialog = buildHistoryDialog();
   const settlement = buildSettlementDialog();
 
   shell.append(
@@ -311,6 +339,7 @@ export function createApp(root: HTMLElement): AppElements {
     layout,
     confirm.dialog,
     finalChoice.dialog,
+    historyDialog.dialog,
     settlement.dialog,
   );
   root.append(shell);
@@ -321,7 +350,7 @@ export function createApp(root: HTMLElement): AppElements {
     boxGrid: box.grid,
     info: info.info,
     offerCard: info.offerCard,
-    historyList: history.list,
+    historyButton,
     acceptWrap,
     acceptButton,
     acceptTip,
@@ -330,6 +359,8 @@ export function createApp(root: HTMLElement): AppElements {
     confirmMessage: confirm.message,
     finalDialog: finalChoice.dialog,
     finalOffer: finalChoice.offer,
+    historyDialog: historyDialog.dialog,
+    historyDialogList: historyDialog.list,
     settlementDialog: settlement.dialog,
     settlement: settlement.settlement,
     settlementOffers: settlement.offers,

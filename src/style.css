@@ -9,6 +9,9 @@
   --primary-dark: #0ea5e9;
   --accent: #67e8f9;
   --radius: 8px;
+  /* 手机横屏内容坐标系下的视口单位（竖屏自动旋转时会反过来取物理宽高） */
+  --lvw: 1vw;
+  --lvh: 1dvh;
 }
 
 * {
@@ -61,25 +64,40 @@ button {
   font: inherit;
 }
 
+/* 桌面端铺满视口：内容左右贴边，内部按弹性高度自适应 */
+.stage-viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
 .app-shell {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   max-width: none;
-  min-height: 100vh;
-  margin: 0 auto;
-  padding: 20px 20px 24px;
+  min-height: 0;
+  margin: 0;
+  padding: 20px 28px 24px;
+  display: flex;
+  flex-direction: column;
 }
 
 .app-header {
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: flex-start;
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 46px;
 }
 
 .app-title {
   margin: 0;
   font-size: 28px;
   font-weight: 800;
+  line-height: 1.3;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: #eaf6ff;
@@ -94,28 +112,37 @@ button {
 }
 
 .hint-bar {
-  grid-area: hint;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 5;
   margin: 0;
   padding: 0;
   color: var(--accent);
-  font-size: clamp(18px, 1.8vw, 24px);
+  font-size: 34px;
   font-weight: 700;
-  line-height: 1.6;
+  line-height: 1.3;
   text-align: center;
   text-shadow: 0 0 18px rgba(56, 189, 248, 0.55), 0 2px 14px rgba(0, 0, 0, 0.85);
 }
 
 .layout {
-  --side-w: clamp(205px, 16.5vw, 250px);
+  position: relative;
+  --prize-font: 32px;
+  /* 左右两栏等宽：奖池两列最宽金额 + 3 个数字宽度的列间距，用 ch 跟随奖池字号换算 */
+  --side-w: calc(14.2ch);
   --col-gap: 24px;
+  flex: 1;
+  min-height: 0;
   display: grid;
+  font-size: var(--prize-font);
   grid-template-columns: var(--side-w) minmax(0, 1fr) var(--side-w);
-  grid-template-areas:
-    "hint hint hint"
-    "left center right";
+  grid-template-areas: "left center right";
+  grid-template-rows: minmax(0, 1fr);
   column-gap: var(--col-gap);
-  row-gap: 10px;
-  align-items: start;
+  row-gap: 0;
+  align-items: stretch;
   width: 100%;
 }
 
@@ -146,19 +173,22 @@ button {
   min-width: 0;
   max-width: none;
   justify-self: stretch;
+  align-self: stretch;
+  min-height: 0;
   margin: 0;
 }
 
 .layout-center {
   width: 100%;
   min-width: 0;
+  align-self: stretch;
+  min-height: 0;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .box-stage {
-  width: min(100%, calc(100vh - 170px));
-  width: min(100%, calc(100dvh - 170px));
+  width: min(100%, calc(100vh - 180px));
   max-width: 100%;
   margin-inline: auto;
 }
@@ -192,25 +222,48 @@ button {
 }
 
 .prize-panel {
+  position: relative;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  min-height: 0;
   height: auto;
 }
 
+.prize-panel .panel-header {
+  margin-bottom: 0;
+}
+
+/* 「奖池金额」标题悬在左栏上方，使首行数字与箱子栏顶部对齐 */
+.prize-panel .panel-title {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  margin: 0 0 8px;
+}
+
 .prize-board {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
   display: grid;
   grid-template-columns: max-content max-content;
-  justify-content: end;
-  align-content: start;
-  column-gap: clamp(36px, 2.6vw, 42px);
+  justify-content: space-between;
+  align-content: space-between;
+  column-gap: 3ch;
   row-gap: 2px;
+}
+
+/* 桌面端让分组行不参与布局，保持原有两列网格；手机端在下方媒体查询中改为独立行布局 */
+.prize-row {
+  display: contents;
 }
 
 .prize-cell,
 .prize-panel .prize-cell {
   padding: 1px 0;
-  font-size: clamp(23px, 1.76vw, 28px);
+  font-size: var(--prize-font);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -238,7 +291,7 @@ button {
   display: grid;
   width: 100%;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: clamp(4px, 0.55vw, 10px);
+  gap: 12px;
 }
 
 .box-button {
@@ -248,10 +301,10 @@ button {
   justify-content: center;
   padding: 2px;
   border: 1px solid rgba(125, 211, 252, 0.3);
-  border-radius: clamp(6px, 0.6vw, 10px);
+  border-radius: 9px;
   background: rgba(8, 15, 25, 0.55);
   color: #e8f4ff;
-  font-size: clamp(16px, 1.8vw, 28px);
+  font-size: 26px;
   font-weight: 700;
   cursor: pointer;
   backdrop-filter: blur(4px);
@@ -284,7 +337,7 @@ button {
   background: rgba(5, 10, 17, 0.6);
   border-color: rgba(148, 163, 184, 0.14);
   color: #8fa6bf;
-  font-size: clamp(11px, 1.1vw, 16px);
+  font-size: 16px;
   letter-spacing: -0.03em;
   cursor: default;
   box-shadow: none;
@@ -294,7 +347,7 @@ button {
   background: rgba(30, 22, 8, 0.72);
   border-color: rgba(251, 191, 36, 0.34);
   color: #fbbf24;
-  font-size: clamp(12px, 1.3vw, 19px);
+  font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.04em;
   text-shadow: 0 0 14px rgba(251, 191, 36, 0.55);
@@ -341,8 +394,9 @@ button {
   padding: 4px 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 4px;
+  text-align: center;
 }
 
 .offer-card[data-active="true"] .offer-value {
@@ -357,7 +411,7 @@ button {
 }
 
 .offer-value {
-  font-size: clamp(30px, 2.5vw, 36px);
+  font-size: 36px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
@@ -392,7 +446,16 @@ button {
   color: var(--muted);
 }
 
+.history-button {
+  width: 100%;
+}
+
+.history-dialog-list {
+  max-height: 260px;
+}
+
 .actions {
+  margin-top: auto;
   display: grid;
   grid-template-columns: 1fr;
   gap: 8px;
@@ -450,11 +513,11 @@ button {
 }
 
 .button {
-  padding: 10px 8px;
-  border-radius: 7px;
+  padding: 13px 10px;
+  border-radius: 9px;
   border: 1px solid transparent;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   letter-spacing: 0.02em;
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
@@ -598,467 +661,315 @@ button {
   max-height: 140px;
 }
 
-@media (max-width: 800px) {
-  .layout {
-    grid-template-columns: max-content minmax(0, 1fr);
-    grid-template-areas:
-      "hint hint"
-      "left center"
-      "right right";
-    gap: 16px 24px;
-  }
-
-  .box-stage {
-    width: min(100%, 560px);
-  }
-
-  .box-button {
-    font-size: clamp(16px, 2.4vw, 24px);
-  }
-}
-
-@media (max-width: 720px) {
-  .app-shell {
-    padding: calc(16px + env(safe-area-inset-top, 0px))
-      calc(14px + env(safe-area-inset-right, 0px))
-      calc(32px + env(safe-area-inset-bottom, 0px))
-      calc(14px + env(safe-area-inset-left, 0px));
-  }
-
-  .app-header {
-    margin-bottom: 10px;
-  }
-
-  .app-title {
-    font-size: 24px;
-  }
-
-  .app-subtitle {
-    font-size: 12px;
-  }
-
-  .hint-bar {
-    margin: 0;
-    font-size: 18px;
-    line-height: 1.5;
-  }
-
-  .layout {
-    grid-template-columns: max-content minmax(0, 1fr);
-    grid-template-areas:
-      "hint hint"
-      "left center"
-      "right right";
-    gap: 14px 10px;
-    align-items: start;
-  }
-
-  .layout-center {
-    gap: 0;
-  }
-
-  .layout-left,
-  .layout-right {
-    gap: 12px;
-  }
-
-  .layout-right {
-    max-width: none;
-    margin: 0;
-  }
-
-  .box-stage {
+/* 手机横屏独立覆盖块：横屏手机（20:9 / 19.5:9 / 21:9 等）及竖屏自动旋转后生效，不影响电脑版 */
+@media (orientation: landscape) and (max-height: 600px) and (min-aspect-ratio: 17/10) and (pointer: coarse),
+  (orientation: portrait) and (max-width: 768px) and (pointer: coarse) {
+  html,
+  body {
     width: 100%;
-    max-width: none;
+    height: 100%;
+    overflow: hidden;
   }
 
-  .box-grid {
-    gap: 5px;
-  }
-
-  .box-button {
-    font-size: clamp(16px, 3vw, 24px);
-  }
-
-  .box-button[data-state="opened"] {
-    font-size: clamp(8px, 2.2vw, 13px);
-  }
-
-  .box-button[data-state="opened"][data-high="true"] {
-    font-size: clamp(10px, 2.6vw, 15px);
-  }
-
-  .prize-panel .panel-title,
-  .info-panel .panel-title {
-    margin-bottom: 8px;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  .prize-panel .prize-board {
-    gap: 3px 8px;
-  }
-
-  .prize-panel .prize-cell {
-    font-size: 12px;
-  }
-
-  .info-grid {
-    gap: 6px;
-  }
-
-  .offer-card {
-    margin-top: 10px;
-  }
-
-  .offer-value {
-    font-size: 30px;
-  }
-
-  .history-list {
-    max-height: 160px;
-  }
-}
-
-@media (max-width: 480px) {
-  .app-title {
-    font-size: 22px;
-  }
-
-  .hint-bar {
-    font-size: 17px;
-  }
-
-  .box-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  .box-button {
-    padding: 1px;
-    border-radius: 6px;
-    font-size: clamp(14px, 4vw, 16px);
-  }
-
-  .box-button[data-state="opened"] {
-    font-size: clamp(8px, 2.5vw, 11px);
-  }
-
-  .box-button[data-state="opened"][data-high="true"] {
-    font-size: clamp(10px, 2.9vw, 13px);
-  }
-
-  .actions {
-    grid-template-columns: 1fr;
-  }
-
-  .button {
-    min-height: 44px;
-  }
-
-  .dialog {
-    width: calc(100vw - 16px);
-    max-height: calc(100vh - 16px);
-    max-height: calc(100dvh - 16px);
-  }
-
-  .dialog-wide {
-    width: calc(100vw - 16px);
-  }
-
-  .dialog-form {
-    padding: 16px;
-    gap: 12px;
-  }
-
-  .dialog-actions .button {
-    flex: 1;
-  }
-
-  .settlement-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .settlement-offers {
-    max-height: 120px;
-  }
-
-  .accept-tip {
-    max-width: calc(100vw - 32px);
-  }
-}
-
-@media (max-width: 360px) {
   .app-shell {
-    padding-left: calc(10px + env(safe-area-inset-left, 0px));
-    padding-right: calc(10px + env(safe-area-inset-right, 0px));
-  }
-
-  .layout {
-    gap: 12px 8px;
-  }
-
-  .prize-panel .prize-cell {
-    font-size: 11px;
-  }
-}
-
-/* 横屏手机：对称三栏布局，箱子居中 */
-@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
-  .app-shell {
-    max-width: none;
-    padding: 5px 12px 8px;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding:
+      calc(clamp(4px, calc(1.8 * var(--lvh)), 16px) + env(safe-area-inset-top, 0px))
+      calc(clamp(8px, calc(1.4 * var(--lvh)), 20px) + env(safe-area-inset-right, 0px))
+      calc(clamp(5px, calc(2.2 * var(--lvh)), 18px) + env(safe-area-inset-bottom, 0px))
+      calc(clamp(8px, calc(1.4 * var(--lvh)), 20px) + env(safe-area-inset-left, 0px));
+    transform: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   .app-header {
-    margin-bottom: 3px;
+    align-items: center;
+    margin-bottom: clamp(2px, calc(0.9 * var(--lvh)), 8px);
   }
 
   .app-title {
-    font-size: 15px;
-    letter-spacing: 0.06em;
+    font-size: clamp(13px, calc(2.9 * var(--lvh)), 28px);
+    line-height: 1.15;
   }
 
   .app-subtitle {
-    display: none;
-  }
-
-  .hint-bar {
-    margin: 0;
-    font-size: 13px;
+    margin-top: clamp(1px, calc(0.4 * var(--lvh)), 4px);
+    font-size: clamp(9px, calc(1.4 * var(--lvh)), 13px);
     line-height: 1.2;
   }
 
+  .hint-bar {
+    position: static;
+    grid-area: hint;
+    font-size: clamp(15px, calc(3.8 * var(--lvh)), 26px);
+    line-height: clamp(21px, calc(5 * var(--lvh)), 42px);
+  }
+
   .layout {
-    --side-w: clamp(165px, 21vw, 195px);
-    --col-gap: 10px;
+    --prize-font: clamp(11.5px, calc(3.8 * var(--lvh)), 22px);
+    /* 左右两栏等宽：奖池两列最宽金额 + 3 个数字宽度的列间距，用 ch 跟随奖池字号换算 */
+    --side-w: calc(14.2ch);
+    --col-gap: clamp(10px, calc(1.8 * var(--lvw)), 30px);
+    flex: 1;
+    min-height: 0;
+    font-size: var(--prize-font);
     grid-template-columns: var(--side-w) minmax(0, 1fr) var(--side-w);
     grid-template-areas:
       "hint hint hint"
       "left center right";
-    row-gap: 4px;
-    align-items: start;
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: clamp(2px, calc(0.9 * var(--lvh)), 8px);
   }
 
-  .layout-left {
-    grid-area: left;
-    justify-self: stretch;
-    width: 100%;
-    max-width: none;
-    gap: 0;
+  .layout-left,
+  .layout-right {
+    align-self: stretch;
+    min-height: 0;
+    gap: clamp(4px, calc(1.2 * var(--lvh)), 12px);
   }
 
   .layout-center {
-    grid-area: center;
-    gap: 0;
-  }
-
-  .layout-right {
-    grid-area: right;
-    justify-self: stretch;
-    width: 100%;
-    max-width: none;
-    gap: 6px;
-    margin: 0;
-  }
-
-  .prize-panel .panel-title {
-    margin-bottom: 3px;
-    font-size: 11px;
-  }
-
-  .prize-panel .prize-board {
-    grid-template-columns: max-content max-content;
-    justify-content: end;
-    column-gap: clamp(46px, 7.5vw, 60px);
-    row-gap: 1px;
-  }
-
-  .prize-panel .prize-cell {
-    padding: 0;
-    font-size: clamp(15px, 2.4vh, 18px);
-    line-height: 1.1;
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
   }
 
   .box-stage {
-    width: min(100%, calc(100vh - 62px));
-    width: min(100%, calc(100dvh - 62px));
-    max-width: 100%;
-    margin-inline: auto;
+    width: min(100%, calc(100 * var(--lvh) - 92px));
+    width: min(
+      100%,
+      calc(
+        100 * var(--lvh) - clamp(92px, calc(26 * var(--lvh)), 150px) - env(safe-area-inset-top, 0px) -
+          env(safe-area-inset-bottom, 0px)
+      )
+    );
   }
 
   .box-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
+    gap: clamp(4px, calc(1.6 * var(--lvh)), 12px);
   }
 
   .box-button {
-    padding: 1px;
-    border-radius: 6px;
-    font-size: 18px;
+    padding: clamp(1px, calc(0.2 * var(--lvh)), 2px);
+    border-radius: clamp(4px, calc(0.8 * var(--lvh)), 9px);
+    font-size: clamp(13px, calc(2.9 * var(--lvh)), 26px);
   }
 
   .box-button[data-state="opened"] {
-    font-size: 9px;
+    font-size: clamp(9px, calc(1.7 * var(--lvh)), 16px);
   }
 
   .box-button[data-state="opened"][data-high="true"] {
-    font-size: clamp(9.5px, 1.5vw, 11px);
-    letter-spacing: -0.06em;
+    font-size: clamp(10px, calc(2 * var(--lvh)), 19px);
   }
 
-  .panel-title,
+  .prize-panel {
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .panel-title {
+    margin: 0 0 clamp(2px, calc(0.8 * var(--lvh)), 8px);
+    font-size: clamp(12px, calc(2.2 * var(--lvh)), 17px);
+    line-height: 1.25;
+  }
+
+  .prize-panel .panel-title,
   .info-panel .panel-title {
-    margin-bottom: 5px;
-    font-size: 12px;
+    position: static;
+    bottom: auto;
+    width: 100%;
+    margin-bottom: clamp(3px, calc(0.9 * var(--lvh)), 8px);
+    font-size: clamp(13px, calc(2.9 * var(--lvh)), 26px);
+    text-align: center;
+  }
+
+  .prize-panel .panel-header {
+    margin-bottom: clamp(2px, calc(0.8 * var(--lvh)), 8px);
+  }
+
+  .prize-board {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: grid;
+    grid-template-columns: max-content max-content;
+    justify-content: space-between;
+    align-content: space-between;
+    column-gap: 3ch;
+    row-gap: clamp(0px, calc(0.15 * var(--lvh)), 2px);
+  }
+
+  .prize-row {
+    display: contents;
+  }
+
+  .prize-cell,
+  .prize-panel .prize-cell {
+    padding: clamp(0px, calc(0.15 * var(--lvh)), 1px) 0;
+    font-size: var(--prize-font);
+    line-height: 1.2;
+    text-align: right;
+  }
+
+  .layout-right {
+    overflow-y: auto;
+  }
+
+  .layout-right > * {
+    flex-shrink: 0;
+  }
+
+  .history-button {
+    width: 100%;
   }
 
   .info-grid {
-    gap: 5px;
+    gap: clamp(1px, calc(0.5 * var(--lvh)), 6px);
   }
 
   .info-row {
-    flex-wrap: wrap;
-    gap: 2px 6px;
-    line-height: 1.35;
-    font-size: 11px;
+    gap: clamp(1px, calc(0.4 * var(--lvh)), 3px) clamp(4px, calc(1 * var(--lvh)), 10px);
+    padding: clamp(0px, calc(0.15 * var(--lvh)), 2px) 0;
+    font-size: clamp(12px, calc(3 * var(--lvh)), 16px);
+    line-height: clamp(17px, calc(3.4 * var(--lvh)), 23px);
+  }
+
+  .info-value {
+    margin-left: auto;
   }
 
   .offer-card {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    margin: 8px 0 4px;
-    gap: 2px;
+    margin: clamp(4px, calc(1.4 * var(--lvh)), 12px) 0 clamp(2px, calc(0.8 * var(--lvh)), 8px);
+    padding: clamp(0px, calc(0.3 * var(--lvh)), 3px) 0;
+    gap: clamp(1px, calc(0.3 * var(--lvh)), 3px);
   }
 
   .offer-label {
-    font-size: 11px;
+    font-size: clamp(12px, calc(3 * var(--lvh)), 16px);
+    line-height: 1.25;
   }
 
   .offer-value {
-    font-size: clamp(16px, 5.5vh, 22px);
+    font-size: clamp(20px, calc(3.9 * var(--lvh)), 36px);
+    line-height: clamp(20px, calc(4.2 * var(--lvh)), 39.6px);
   }
 
   .history-list {
-    max-height: 64px;
-    gap: 4px;
+    flex: 1 1 auto;
+    min-height: 0;
+    gap: clamp(1px, calc(0.5 * var(--lvh)), 6px);
   }
 
   .history-list li {
-    padding: 5px 0;
-    line-height: 1.3;
-    font-size: 11px;
+    padding: clamp(1px, calc(0.35 * var(--lvh)), 4px) 0;
+    font-size: clamp(12px, calc(3 * var(--lvh)), 15px);
+    line-height: 1.35;
+    gap: clamp(4px, calc(0.8 * var(--lvh)), 8px);
+    flex-wrap: wrap;
+  }
+
+  .history-list li:not(.history-empty) > span:last-child {
+    margin-left: auto;
   }
 
   .actions {
-    gap: 6px;
+    margin-top: auto;
+    gap: clamp(6px, calc(1.6 * var(--lvh)), 10px);
   }
 
   .button {
-    min-height: 30px;
-    padding: 5px 8px;
-    font-size: 11px;
+    min-height: clamp(40px, calc(10.5 * var(--lvh)), 46px);
+    padding: clamp(10px, calc(2.8 * var(--lvh)), 12px) clamp(8px, calc(2 * var(--lvh)), 10px);
+    border-radius: 8px;
+    font-size: clamp(14px, calc(3.4 * var(--lvh)), 15px);
+    font-weight: 700;
+    line-height: 1.2;
   }
 
   .accept-tip {
-    font-size: 11px;
+    bottom: calc(100% + 5px);
+    padding: 4px 6px;
+    font-size: 10px;
+  }
+
+  .dialog-form {
+    padding: clamp(14px, calc(4.2 * var(--lvh)), 22px);
+    gap: clamp(10px, calc(2.8 * var(--lvh)), 14px);
+  }
+
+  .dialog-title {
+    font-size: clamp(16px, calc(4.4 * var(--lvh)), 18px);
+  }
+
+  .dialog-message {
+    font-size: clamp(13px, calc(3.4 * var(--lvh)), 14px);
+  }
+
+  .dialog-actions {
+    gap: clamp(8px, calc(2.4 * var(--lvh)), 10px);
+  }
+
+  .dialog .button {
+    min-width: clamp(96px, calc(26 * var(--lvh)), 132px);
+    min-height: clamp(44px, calc(11 * var(--lvh)), 50px);
+    padding: clamp(11px, calc(3.2 * var(--lvh)), 14px) clamp(16px, calc(4.6 * var(--lvh)), 22px);
+    border-radius: 9px;
+    font-size: clamp(15px, calc(4 * var(--lvh)), 17px);
+    font-weight: 700;
+  }
+
+  .history-dialog-list {
+    max-height: clamp(120px, calc(34 * var(--lvh)), 220px);
   }
 }
 
-/* 竖屏手机：全屏遮罩提示横屏 */
-#rotate-overlay {
-  display: none;
-}
-
-@keyframes rotate-hint {
-  0%,
-  18% {
-    transform: rotate(0deg);
-  }
-
-  45%,
-  68% {
-    transform: rotate(-90deg);
-  }
-
-  90%,
-  100% {
-    transform: rotate(0deg);
-  }
-}
-
+/* 竖屏手机：不显示提示页，直接将整页顺时针旋转 90° 以横屏显示 */
 @media (orientation: portrait) and (max-width: 768px) {
+  :root {
+    --lvw: 1dvh;
+    --lvh: 1vw;
+  }
+
   html,
   body {
+    width: 100%;
+    height: 100%;
     overflow: hidden;
   }
 
-  #rotate-overlay {
-    display: flex;
+  body {
     position: fixed;
-    inset: 0;
-    z-index: 9999;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    padding: calc(24px + env(safe-area-inset-top, 0px)) 24px
-      calc(24px + env(safe-area-inset-bottom, 0px));
-    background:
-      radial-gradient(ellipse at 50% 38%, rgba(56, 189, 248, 0.18), transparent 60%),
-      rgba(4, 7, 13, 0.95);
-    color: #eaf6ff;
-    text-align: center;
-    backdrop-filter: blur(6px);
-    touch-action: none;
-    user-select: none;
+    top: 0;
+    left: 100vw;
+    width: 100dvh;
+    height: 100vw;
+    min-height: 0;
+    transform: rotate(90deg);
+    transform-origin: 0 0;
   }
 
-  .rotate-icon {
-    position: relative;
-    width: 46px;
-    height: 78px;
-    border: 2px solid #67e8f9;
-    border-radius: 10px;
-    box-shadow: 0 0 24px rgba(56, 189, 248, 0.45), inset 0 0 14px rgba(56, 189, 248, 0.15);
-    animation: rotate-hint 2.4s ease-in-out infinite;
-  }
-
-  .rotate-icon::after {
-    content: "";
-    position: absolute;
+  /* dialog 位于 top layer，不受 body 旋转影响，需单独旋转并按横屏坐标系换算尺寸 */
+  .dialog {
+    position: fixed;
+    inset: auto;
+    top: 50%;
     left: 50%;
-    bottom: 6px;
-    width: 14px;
-    height: 2px;
-    border-radius: 2px;
-    background: #67e8f9;
-    transform: translateX(-50%);
-    opacity: 0.8;
-  }
-
-  .rotate-title {
     margin: 0;
-    font-size: 22px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    color: #eaf6ff;
-    text-shadow: 0 0 20px rgba(56, 189, 248, 0.45);
+    max-width: none;
+    width: min(420px, calc(100 * var(--lvw) - 32px));
+    max-height: calc(100 * var(--lvh) - 24px);
+    transform: translate(-50%, -50%) rotate(90deg);
   }
 
-  .rotate-tip {
-    margin: 0;
-    font-size: 13px;
-    letter-spacing: 0.04em;
-    color: #8ba3bd;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .rotate-icon {
-    animation: none;
-    transform: rotate(-90deg);
+  .dialog-wide {
+    width: min(520px, calc(100 * var(--lvw) - 32px));
   }
 }

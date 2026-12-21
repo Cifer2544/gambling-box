@@ -42,9 +42,9 @@ src/
   engine.ts   纯游戏引擎：状态机、选箱/开箱、期望与报价计算、结算
   ui.ts       静态 UI 结构构建
   app.ts      GameApp：连接引擎与 DOM、弹窗、结算与再来一局
-  style.css   冷冽深色主题、扁平化布局与响应式样式
+  style.css   冷冽深色主题与 1440×900 固定设计画布样式
   assets/background.jpg  页面背景图
-  main.ts     应用入口
+  main.ts     应用入口（按屏幕大小等比缩放固定画布）
 tests/
   engine.test.ts  引擎单元测试
   app.test.ts     jsdom 界面集成测试
