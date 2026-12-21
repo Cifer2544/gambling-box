@@ -22,11 +22,17 @@ export interface AppElements {
   boxGrid: HTMLDivElement;
   info: Record<InfoField, HTMLElement>;
   offerCard: HTMLDivElement;
+  advicePanel: HTMLElement;
+  adviceText: HTMLParagraphElement;
+  adviceProb: HTMLSpanElement;
   startScreen: HTMLElement;
   startButton: HTMLButtonElement;
   startRulesHost: HTMLElement;
   historyButton: HTMLButtonElement;
   rulesButton: HTMLButtonElement;
+  cornerMenu: HTMLElement;
+  cornerMenuToggle: HTMLButtonElement;
+  cornerMenuList: HTMLElement;
   rulesPanel: HTMLElement;
   historyDialog: HTMLDialogElement;
   historyDialogList: HTMLUListElement;
@@ -117,7 +123,7 @@ function buildInfoPanel(): {
   };
   addRow('当前期望', 'expectation');
   addRow('报价比例', 'ratio');
-  addRow('历史最高报价', 'highest');
+  addRow('最高报价', 'highest');
 
   const offerCard = createElement('div', 'offer-card');
   offerCard.id = 'offer-card';
@@ -128,6 +134,29 @@ function buildInfoPanel(): {
 
   panel.append(infoGrid, offerCard);
   return { panel, info, offerCard };
+}
+
+function buildAdvicePanel(): {
+  panel: HTMLElement;
+  text: HTMLParagraphElement;
+  prob: HTMLSpanElement;
+} {
+  const panel = createElement('section', 'advice-panel');
+  panel.id = 'advice-panel';
+  panel.dataset.tier = 'idle';
+  panel.setAttribute('aria-label', '蘑菇猫的建议');
+
+  const head = createElement('div', 'advice-head');
+  const title = createElement('span', 'advice-title', '蘑菇猫🐾的建议');
+  const prob = createElement('span', 'advice-prob', '');
+  prob.id = 'advice-prob';
+  head.append(title, prob);
+
+  const text = createElement('p', 'advice-text', '先选择 1 个箱子开局');
+  text.id = 'advice-text';
+  text.setAttribute('role', 'status');
+  panel.append(head, text);
+  return { panel, text, prob };
 }
 
 function buildHistoryButton(): HTMLButtonElement {
@@ -297,7 +326,7 @@ function buildSettlementDialog(): {
   addRow('获得金额', 'winnings');
   addRow('玩家箱真实金额', 'player');
   addRow('盈亏对比', 'profit-loss');
-  addRow('历史最高报价', 'highest');
+  addRow('最高报价', 'highest');
 
   const subtitle = createElement('h3', 'settlement-subtitle', '报价记录');
   const offers = createElement('ul', 'history-list settlement-offers');
@@ -335,12 +364,6 @@ export function createApp(root: HTMLElement): AppElements {
   );
   header.append(titleWrap);
 
-  const rulesButton = createElement('button', 'button secondary rules-button', '阅读规则');
-  rulesButton.type = 'button';
-  rulesButton.id = 'rules-button';
-  rulesButton.dataset.action = 'rules';
-  rulesButton.setAttribute('aria-expanded', 'false');
-
   const hint = createElement('p', 'hint-bar', '请选择 1 个箱子');
   hint.id = 'hint';
   hint.setAttribute('role', 'status');
@@ -348,8 +371,31 @@ export function createApp(root: HTMLElement): AppElements {
   const prize = buildPrizePanel();
   const box = buildBoxStage();
   const info = buildInfoPanel();
+  const advice = buildAdvicePanel();
   const historyButton = buildHistoryButton();
   const rulesPanel = buildRulesPanel();
+
+  const rulesButton = createElement('button', 'button secondary rules-button', '阅读规则');
+  rulesButton.type = 'button';
+  rulesButton.id = 'rules-button';
+  rulesButton.dataset.action = 'rules';
+  rulesButton.setAttribute('aria-expanded', 'false');
+
+  const cornerMenuToggle = createElement('button', 'corner-menu-toggle', '☰');
+  cornerMenuToggle.type = 'button';
+  cornerMenuToggle.id = 'corner-menu-toggle';
+  cornerMenuToggle.setAttribute('aria-haspopup', 'true');
+  cornerMenuToggle.setAttribute('aria-expanded', 'false');
+  cornerMenuToggle.setAttribute('aria-label', '展开功能菜单');
+
+  const cornerMenuList = createElement('div', 'corner-menu-list');
+  cornerMenuList.id = 'corner-menu-list';
+  cornerMenuList.hidden = true;
+  cornerMenuList.append(historyButton, rulesButton);
+
+  const cornerMenu = createElement('div', 'corner-menu');
+  cornerMenu.id = 'corner-menu';
+  cornerMenu.append(cornerMenuToggle, cornerMenuList);
 
   const actions = createElement('div', 'actions');
   const acceptWrap = createElement('div', 'accept-wrap');
@@ -384,7 +430,7 @@ export function createApp(root: HTMLElement): AppElements {
   const center = createElement('section', 'layout-center');
   center.append(box.stage);
   const right = createElement('aside', 'layout-right');
-  right.append(info.panel, historyButton, actions, rulesPanel);
+  right.append(info.panel, advice.panel, actions, rulesPanel);
 
   const layout = createElement('main', 'layout');
   layout.append(hint, left, center, right);
@@ -414,7 +460,7 @@ export function createApp(root: HTMLElement): AppElements {
     startScreen,
     header,
     layout,
-    rulesButton,
+    cornerMenu,
     confirm.dialog,
     finalChoice.dialog,
     historyDialog.dialog,
@@ -428,11 +474,17 @@ export function createApp(root: HTMLElement): AppElements {
     boxGrid: box.grid,
     info: info.info,
     offerCard: info.offerCard,
+    advicePanel: advice.panel,
+    adviceText: advice.text,
+    adviceProb: advice.prob,
     startScreen,
     startButton,
     startRulesHost,
     historyButton,
     rulesButton,
+    cornerMenu,
+    cornerMenuToggle,
+    cornerMenuList,
     rulesPanel,
     acceptWrap,
     acceptButton,

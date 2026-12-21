@@ -9,6 +9,7 @@ import {
   type Settlement,
 } from './engine';
 import { HIGH_VALUE_THRESHOLD_CENTS } from './config';
+import { getMushroomAdvice } from './advisor';
 import { createApp, type AppElements } from './ui';
 
 export function formatProfitLoss(profitLoss: number): string {
@@ -71,6 +72,7 @@ export class GameApp {
     const snapshot = this.engine.snapshot();
     this.renderHint(snapshot);
     this.renderInfo(snapshot);
+    this.renderAdvice(snapshot);
     this.renderBoxes(snapshot);
     this.renderPrizeBoard(snapshot);
     this.renderOfferList(
@@ -129,8 +131,15 @@ export class GameApp {
       this.closeDialog(this.elements.settlementDialog);
       this.handleNewGame();
     });
-    this.historyButton.addEventListener('click', () => this.openHistoryDialog());
-    this.elements.rulesButton.addEventListener('click', () => this.toggleRules());
+    this.historyButton.addEventListener('click', () => {
+      this.closeCornerMenu();
+      this.openHistoryDialog();
+    });
+    this.elements.rulesButton.addEventListener('click', () => {
+      this.closeCornerMenu();
+      this.toggleRules();
+    });
+    this.elements.cornerMenuToggle.addEventListener('click', () => this.toggleCornerMenu());
     this.elements.startButton.addEventListener('click', () => this.handleStart());
     this.elements.startScreen.addEventListener('click', () => this.revealIntro());
     document.addEventListener('click', (event) => this.handleDocumentClick(event));
@@ -245,6 +254,7 @@ export class GameApp {
     this.closeDialog(this.elements.finalDialog);
     this.closeDialog(this.elements.settlementDialog);
     this.closeDialog(this.elements.historyDialog);
+    this.closeCornerMenu();
     this.engine.newGame();
     this.refresh();
     document.documentElement.scrollTop = 0;
@@ -268,6 +278,7 @@ export class GameApp {
     }
     this.started = true;
     this.closeRules();
+    this.closeCornerMenu();
     const screen = this.elements.startScreen;
     screen.classList.add('is-leaving');
     const shell = screen.parentElement;
@@ -280,6 +291,23 @@ export class GameApp {
     }, 460);
   }
 
+  private closeCornerMenu(): void {
+    this.elements.cornerMenuList.hidden = true;
+    this.elements.cornerMenuToggle.setAttribute('aria-expanded', 'false');
+  }
+
+  private toggleCornerMenu(): void {
+    const { cornerMenuList, cornerMenuToggle } = this.elements;
+    const willOpen = cornerMenuList.hidden;
+    if (!willOpen) {
+      this.closeCornerMenu();
+      return;
+    }
+    this.closeRules();
+    cornerMenuList.hidden = false;
+    cornerMenuToggle.setAttribute('aria-expanded', 'true');
+  }
+
   private closeRules(): void {
     const panel = this.elements.rulesPanel;
     panel.hidden = true;
@@ -290,10 +318,13 @@ export class GameApp {
   }
 
   private handleDocumentClick(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Node && !this.elements.cornerMenu.contains(target)) {
+      this.closeCornerMenu();
+    }
     if (this.elements.rulesPanel.hidden) {
       return;
     }
-    const target = event.target;
     if (target instanceof Node && this.elements.rulesButton.contains(target)) {
       return;
     }
@@ -413,6 +444,26 @@ export class GameApp {
     info.offer.textContent =
       snapshot.offer === null ? '—' : formatInteger(snapshot.offer);
     offerCard.dataset.active = String(snapshot.canAcceptOffer);
+  }
+
+  private renderAdvice(snapshot: GameSnapshot): void {
+    const { advicePanel, adviceText, adviceProb } = this.elements;
+    const advice = getMushroomAdvice(snapshot);
+    if (!advice) {
+      advicePanel.dataset.tier = 'idle';
+      adviceProb.textContent = '';
+      if (snapshot.state === 'SELECT_BOX') {
+        adviceText.textContent = '先选择 1 个箱子开局';
+      } else if (snapshot.state === 'GAME_OVER') {
+        adviceText.textContent = '本局已结束，再来一局吧';
+      } else {
+        adviceText.textContent = '先开 1 个箱子，蘑菇猫再给建议';
+      }
+      return;
+    }
+    advicePanel.dataset.tier = advice.tier;
+    adviceText.textContent = advice.text;
+    adviceProb.textContent = `高于报价的箱子 ${Math.round(advice.probability * 100)}%`;
   }
 
   private renderBoxes(snapshot: GameSnapshot): void {

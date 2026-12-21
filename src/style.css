@@ -431,6 +431,71 @@ button {
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.6);
 }
 
+/* 蘑菇猫的建议：纯文字展示，不加边框或卡片 */
+.advice-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.advice-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.advice-title {
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  color: #a8c4dd;
+  white-space: nowrap;
+}
+
+.advice-prob {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: normal;
+}
+
+.advice-text {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #bfe6ff;
+}
+
+.advice-panel[data-tier="all-in"] .advice-text {
+  color: #34d399;
+  text-shadow: 0 0 14px rgba(52, 211, 153, 0.4);
+}
+
+.advice-panel[data-tier="wait"] .advice-text {
+  color: #7dd3fc;
+}
+
+.advice-panel[data-tier="consider-fold"] .advice-text {
+  color: #fbbf24;
+}
+
+.advice-panel[data-tier="run"] .advice-text {
+  color: #fb7185;
+  text-shadow: 0 0 12px rgba(251, 113, 133, 0.35);
+}
+
+.advice-panel[data-tier="idle"] .advice-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .history-list {
   list-style: none;
   margin: 0;
@@ -566,23 +631,85 @@ button {
   box-shadow: none;
 }
 
-.rules-button {
+.corner-menu {
   position: fixed;
   top: 20px;
   right: 28px;
   z-index: 60;
-  flex-shrink: 0;
-  padding: 10px 20px;
-  font-size: 19px;
-  border-color: rgba(125, 211, 252, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.corner-menu-toggle {
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: #eaf6ff;
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.corner-menu-toggle:hover:not(:disabled),
+.corner-menu-toggle[aria-expanded="true"] {
+  background: transparent;
+  color: #bfe9ff;
+  text-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+}
+
+.corner-menu-list {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 4px 0 4px 12px;
+}
+
+.corner-menu-list::before {
+  content: "";
+  position: absolute;
+  inset: -12px -10px -38px -36px;
+  z-index: -1;
+  background: rgba(4, 10, 18, 0.42);
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  -webkit-mask-image: radial-gradient(ellipse at 82% 42%, #000 0%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse at 82% 42%, #000 0%, #000 58%, transparent 100%);
+  pointer-events: none;
+}
+
+.corner-menu-list[hidden] {
+  display: none;
+}
+
+.corner-menu-list .button {
+  width: auto;
+  min-height: 0;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  font-size: 18px;
   color: #eaf6ff;
   text-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
 }
 
-.rules-button[data-active="true"] {
-  background: rgba(30, 58, 86, 0.75);
-  border-color: var(--border-strong);
-  color: #f2fbff;
+.corner-menu-list .button:hover:not(:disabled),
+.corner-menu-list .button[data-active="true"] {
+  background: transparent;
+  border-color: transparent;
+  color: #bfe9ff;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.65);
 }
 
 /* 规则说明：直接以纯文字替换右栏信息，不加边框或卡片 */
@@ -639,11 +766,9 @@ button {
   font-size: 26px;
   font-weight: 700;
   line-height: 1.5;
-  background: linear-gradient(90deg, #67e8f9, #a78bfa);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 12px rgba(129, 140, 248, 0.45));
+  background: none;
+  color: #d65a5a;
+  filter: drop-shadow(0 0 12px rgba(180, 60, 60, 0.35));
 }
 
 /* 开始界面：覆盖在最上层，展示清晰背景，元素从上方落下 */
@@ -683,12 +808,12 @@ button {
 }
 
 .app-shell[data-intro="pending"] .start-content,
-.app-shell[data-intro="pending"] .rules-button {
+.app-shell[data-intro="pending"] .corner-menu {
   opacity: 0;
   pointer-events: none;
 }
 
-.app-shell[data-intro="shown"] .rules-button {
+.app-shell[data-intro="shown"] .corner-menu {
   animation: rules-button-in 0.5s ease 0.25s both;
 }
 
@@ -966,8 +1091,8 @@ button {
   .hint-bar {
     position: static;
     grid-area: hint;
-    font-size: clamp(15px, calc(3.8 * var(--lvh)), 26px);
-    line-height: clamp(21px, calc(5 * var(--lvh)), 42px);
+    font-size: clamp(25px, calc(3.8 * var(--lvh) + 10px), 36px);
+    line-height: clamp(31px, calc(5 * var(--lvh) + 10px), 52px);
   }
 
   .layout {
@@ -1123,6 +1248,26 @@ button {
     line-height: clamp(20px, calc(4.2 * var(--lvh)), 39.6px);
   }
 
+  .advice-panel {
+    gap: clamp(1px, calc(0.4 * var(--lvh)), 4px);
+  }
+
+  .advice-title {
+    font-size: clamp(10px, calc(2.2 * var(--lvh)), 13px);
+  }
+
+  .advice-prob {
+    font-size: clamp(9px, calc(1.9 * var(--lvh)), 12px);
+  }
+
+  .advice-text {
+    font-size: clamp(12px, calc(3 * var(--lvh)), 19px);
+  }
+
+  .advice-panel[data-tier="idle"] .advice-text {
+    font-size: clamp(10px, calc(2.3 * var(--lvh)), 14px);
+  }
+
   .history-list {
     flex: 1 1 auto;
     min-height: 0;
@@ -1191,12 +1336,26 @@ button {
     max-height: clamp(120px, calc(34 * var(--lvh)), 220px);
   }
 
-  .rules-button {
+  .corner-menu {
     top: calc(clamp(4px, calc(1.8 * var(--lvh)), 16px) + env(safe-area-inset-top, 0px));
     right: calc(clamp(8px, calc(1.4 * var(--lvh)), 20px) + env(safe-area-inset-right, 0px));
+    gap: clamp(4px, calc(1.2 * var(--lvh)), 8px);
+  }
+
+  .corner-menu-list .button {
     min-height: 0;
-    padding: clamp(8px, calc(2.2 * var(--lvh)), 12px) clamp(12px, calc(3 * var(--lvh)), 20px);
+    padding: clamp(4px, calc(1.2 * var(--lvh)), 8px) clamp(6px, calc(1.6 * var(--lvh)), 10px);
     font-size: clamp(14px, calc(3.8 * var(--lvh)), 20px);
+    border-radius: 0;
+  }
+
+  .corner-menu-toggle {
+    padding: clamp(2px, calc(0.6 * var(--lvh)), 4px) clamp(4px, calc(1.4 * var(--lvh)), 8px);
+    font-size: clamp(26px, calc(6.8 * var(--lvh)), 36px);
+  }
+
+  .corner-menu-list {
+    gap: clamp(2px, calc(1 * var(--lvh)), 6px);
   }
 
   .start-content {
