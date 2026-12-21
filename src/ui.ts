@@ -22,6 +22,9 @@ export interface AppElements {
   boxGrid: HTMLDivElement;
   info: Record<InfoField, HTMLElement>;
   offerCard: HTMLDivElement;
+  startScreen: HTMLElement;
+  startButton: HTMLButtonElement;
+  startRulesHost: HTMLElement;
   historyButton: HTMLButtonElement;
   rulesButton: HTMLButtonElement;
   rulesPanel: HTMLElement;
@@ -321,6 +324,8 @@ export function createApp(root: HTMLElement): AppElements {
   root.classList.add('stage-viewport');
 
   const shell = createElement('div', 'app-shell');
+  shell.dataset.screen = 'start';
+  shell.dataset.intro = 'pending';
 
   const header = createElement('header', 'app-header');
   const titleWrap = createElement('div', 'app-title-wrap');
@@ -328,12 +333,13 @@ export function createApp(root: HTMLElement): AppElements {
     createElement('h1', 'app-title', 'Gambling Box'),
     createElement('p', 'app-subtitle', '6 轮开箱 · 随时接受报价'),
   );
+  header.append(titleWrap);
+
   const rulesButton = createElement('button', 'button secondary rules-button', '阅读规则');
   rulesButton.type = 'button';
   rulesButton.id = 'rules-button';
   rulesButton.dataset.action = 'rules';
   rulesButton.setAttribute('aria-expanded', 'false');
-  header.append(titleWrap, rulesButton);
 
   const hint = createElement('p', 'hint-bar', '请选择 1 个箱子');
   hint.id = 'hint';
@@ -383,14 +389,32 @@ export function createApp(root: HTMLElement): AppElements {
   const layout = createElement('main', 'layout');
   layout.append(hint, left, center, right);
 
+  const startScreen = createElement('section', 'start-screen');
+  startScreen.id = 'start-screen';
+  const startContent = createElement('div', 'start-content');
+  startContent.append(
+    createElement('h1', 'start-title', 'Gambling Box'),
+    createElement('p', 'start-tagline', '26 个金额 · 6 轮开箱 · 随时接受报价'),
+  );
+  const startButton = createElement('button', 'button primary start-button', '开始游戏');
+  startButton.type = 'button';
+  startButton.id = 'start-button';
+  startButton.dataset.action = 'start';
+  startContent.append(startButton);
+  const startRulesHost = createElement('div', 'start-rules');
+  startRulesHost.id = 'start-rules';
+  startScreen.append(startContent, startRulesHost);
+
   const confirm = buildConfirmDialog();
   const finalChoice = buildFinalDialog();
   const historyDialog = buildHistoryDialog();
   const settlement = buildSettlementDialog();
 
   shell.append(
+    startScreen,
     header,
     layout,
+    rulesButton,
     confirm.dialog,
     finalChoice.dialog,
     historyDialog.dialog,
@@ -404,6 +428,9 @@ export function createApp(root: HTMLElement): AppElements {
     boxGrid: box.grid,
     info: info.info,
     offerCard: info.offerCard,
+    startScreen,
+    startButton,
+    startRulesHost,
     historyButton,
     rulesButton,
     rulesPanel,

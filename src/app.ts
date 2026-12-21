@@ -34,10 +34,14 @@ export class GameApp {
   private readonly settlementNewGameButton: HTMLButtonElement;
   private readonly historyButton: HTMLButtonElement;
   private readonly historyCloseButton: HTMLButtonElement;
+  private readonly gameRulesHost: HTMLElement;
+  private started = false;
+  private introShown = false;
 
   constructor(engine: GameEngine, elements: AppElements) {
     this.engine = engine;
     this.elements = elements;
+    this.gameRulesHost = elements.rulesPanel.parentElement!;
     this.collectElements();
     this.confirmCancelButton = this.findDialogButton(
       elements.confirmDialog,
@@ -127,6 +131,9 @@ export class GameApp {
     });
     this.historyButton.addEventListener('click', () => this.openHistoryDialog());
     this.elements.rulesButton.addEventListener('click', () => this.toggleRules());
+    this.elements.startButton.addEventListener('click', () => this.handleStart());
+    this.elements.startScreen.addEventListener('click', () => this.revealIntro());
+    document.addEventListener('click', (event) => this.handleDocumentClick(event));
     this.historyCloseButton.addEventListener('click', () =>
       this.closeDialog(this.elements.historyDialog),
     );
@@ -244,19 +251,77 @@ export class GameApp {
     document.body.scrollTop = 0;
   }
 
+  private revealIntro(): void {
+    if (this.introShown) {
+      return;
+    }
+    this.introShown = true;
+    const shell = this.elements.startScreen.parentElement;
+    if (shell) {
+      shell.dataset.intro = 'shown';
+    }
+  }
+
+  private handleStart(): void {
+    if (this.started) {
+      return;
+    }
+    this.started = true;
+    this.closeRules();
+    const screen = this.elements.startScreen;
+    screen.classList.add('is-leaving');
+    const shell = screen.parentElement;
+    if (shell) {
+      shell.dataset.screen = 'game';
+    }
+    window.setTimeout(() => {
+      screen.hidden = true;
+      screen.classList.remove('is-leaving');
+    }, 460);
+  }
+
+  private closeRules(): void {
+    const panel = this.elements.rulesPanel;
+    panel.hidden = true;
+    delete this.elements.startScreen.dataset.rulesOpen;
+    delete this.gameRulesHost.dataset.rulesOpen;
+    this.elements.rulesButton.dataset.active = 'false';
+    this.elements.rulesButton.setAttribute('aria-expanded', 'false');
+  }
+
+  private handleDocumentClick(event: MouseEvent): void {
+    if (this.elements.rulesPanel.hidden) {
+      return;
+    }
+    const target = event.target;
+    if (target instanceof Node && this.elements.rulesButton.contains(target)) {
+      return;
+    }
+    this.closeRules();
+  }
+
   private toggleRules(): void {
     const panel = this.elements.rulesPanel;
     const willOpen = panel.hidden;
-    panel.hidden = !willOpen;
-    const parent = panel.parentElement;
-    if (parent) {
-      parent.dataset.rulesOpen = String(willOpen);
-      if (willOpen) {
-        parent.scrollTop = 0;
-      }
+    if (!willOpen) {
+      this.closeRules();
+      return;
     }
-    this.elements.rulesButton.dataset.active = String(willOpen);
-    this.elements.rulesButton.setAttribute('aria-expanded', String(willOpen));
+    const targetHost = this.started
+      ? this.gameRulesHost
+      : this.elements.startRulesHost;
+    if (panel.parentElement !== targetHost) {
+      targetHost.append(panel);
+    }
+    panel.hidden = false;
+    if (this.started) {
+      targetHost.dataset.rulesOpen = 'true';
+    } else {
+      this.elements.startScreen.dataset.rulesOpen = 'true';
+    }
+    targetHost.scrollTop = 0;
+    this.elements.rulesButton.dataset.active = 'true';
+    this.elements.rulesButton.setAttribute('aria-expanded', 'true');
   }
 
   private openHistoryDialog(): void {

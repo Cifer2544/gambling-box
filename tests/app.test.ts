@@ -370,6 +370,10 @@ describe('GameApp 接入引擎', () => {
     const { engine, elements } = setup();
     clickBox(elements, 1);
     openCount(elements, 23);
+    expect(engine.roundNumber).toBe(5);
+    expect(engine.snapshot().roundComplete).toBe(true);
+    expect(elements.nextRoundButton.hidden).toBe(false);
+    elements.nextRoundButton.click();
 
     expect(engine.roundNumber).toBe(6);
     expect(elements.info.ratio.textContent).toBe('80%');
