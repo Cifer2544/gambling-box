@@ -82,6 +82,7 @@ export class GameApp {
       locked && snapshot.state !== 'GAME_OVER',
     );
     delete this.elements.acceptWrap.dataset.showTip;
+    this.elements.nextRoundButton.hidden = !snapshot.roundComplete;
   }
 
   private collectElements(): void {
@@ -110,6 +111,7 @@ export class GameApp {
       this.handleAcceptWrapClick(),
     );
     this.elements.newGameButton.addEventListener('click', () => this.handleNewGame());
+    this.elements.nextRoundButton.addEventListener('click', () => this.handleNextRound());
     this.confirmCancelButton.addEventListener('click', () =>
       this.closeDialog(this.elements.confirmDialog),
     );
@@ -176,7 +178,7 @@ export class GameApp {
     if (snapshot.canAcceptOffer || snapshot.state === 'GAME_OVER') {
       return;
     }
-    this.elements.hint.textContent = '至少开一个箱子才能接受报价哦~';
+    this.elements.hint.textContent = '先打开 1 个箱子';
     this.elements.acceptWrap.dataset.showTip = 'true';
   }
 
@@ -221,6 +223,12 @@ export class GameApp {
       if (result.settlement) {
         this.showSettlementDialog(result.settlement);
       }
+    }
+  }
+
+  private handleNextRound(): void {
+    if (this.engine.continueToNextRound().ok) {
+      this.refresh();
     }
   }
 
@@ -273,7 +281,7 @@ export class GameApp {
   private renderHint(snapshot: GameSnapshot): void {
     const { hint } = this.elements;
     if (snapshot.state === 'SELECT_BOX') {
-      hint.textContent = '请选择 1 个箱子作为最终金额';
+      hint.textContent = '请选择 1 个箱子';
       return;
     }
     if (snapshot.state === 'GAME_OVER') {
@@ -284,19 +292,22 @@ export class GameApp {
     const round = snapshot.roundNumber ?? 1;
     const target = snapshot.roundTarget ?? 0;
     if (snapshot.finalDecisionAvailable) {
-      hint.textContent = '第 6 轮只剩最后 1 个场上箱子：请选择接受报价或确认开箱。';
+      hint.textContent = '第 6 轮：最后 1 个箱子，接受报价或开箱';
       return;
     }
     if (round === snapshot.totalRounds && snapshot.openedThisRound === 0) {
-      hint.textContent =
-        '第 6 轮：先打开 1 个场上箱子后可接受 80% 报价；只剩最后 1 个箱子时需二选一。';
+      hint.textContent = '第 6 轮：打开 1 个箱子后可接受报价';
       return;
     }
     if (snapshot.openedThisRound === 0) {
-      hint.textContent = `第 ${round} 轮：本轮目标打开 ${target} 个箱子，至少开 1 个箱子后才能接受报价。`;
+      hint.textContent = `第 ${round} 轮：目标打开 ${target} 个箱子`;
       return;
     }
-    hint.textContent = `第 ${round} 轮：已开 ${snapshot.openedThisRound}/${target} 个箱子。可接受当前报价，或继续开箱。`;
+    if (snapshot.roundComplete) {
+      hint.textContent = `第 ${round} 轮：接受报价或进入下一轮`;
+      return;
+    }
+    hint.textContent = `第 ${round} 轮：已开 ${snapshot.openedThisRound}/${target} 个箱子`;
   }
 
   private gameOverHint(snapshot: GameSnapshot): string {
@@ -307,7 +318,7 @@ export class GameApp {
     const outcome = settlement.dealt
       ? `接受报价成交${settlement.dealRound !== null ? `（第 ${settlement.dealRound} 轮）` : ''}`
       : '终局开箱';
-    return `本局已结束：${outcome}，获得 ${formatAmount(settlement.winnings)}，玩家箱真实金额 ${formatAmount(settlement.playerBoxAmount)}，盈亏 ${formatProfitLoss(settlement.profitLoss)}。`;
+    return `本局已结束：${outcome}，获得 ${formatAmount(settlement.winnings)}，盈亏 ${formatProfitLoss(settlement.profitLoss)}`;
   }
 
   private renderInfo(snapshot: GameSnapshot): void {
@@ -324,7 +335,9 @@ export class GameApp {
   }
 
   private renderBoxes(snapshot: GameSnapshot): void {
-    const clickable = snapshot.state === 'SELECT_BOX' || snapshot.state === 'OPENING';
+    const clickable =
+      snapshot.state === 'SELECT_BOX' ||
+      (snapshot.state === 'OPENING' && !snapshot.roundComplete);
     for (const box of snapshot.boxes) {
       const button = this.boxButtons.get(box.boxId);
       if (!button) {

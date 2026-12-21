@@ -129,7 +129,7 @@ button {
 
 .layout {
   position: relative;
-  --prize-font: 32px;
+  --prize-font: 30px;
   /* 左右两栏等宽：奖池两列最宽金额 + 3 个数字宽度的列间距，用 ch 跟随奖池字号换算 */
   --side-w: calc(14.2ch);
   --col-gap: 24px;
@@ -333,6 +333,17 @@ button {
   color: var(--muted);
 }
 
+/* 未打开的箱子：高亮蓝青边框与光晕，和已开箱（尤其小额）区分开 */
+.box-button[data-state="idle"] {
+  background: linear-gradient(160deg, rgba(26, 60, 92, 0.72), rgba(8, 18, 30, 0.72));
+  border-color: rgba(125, 211, 252, 0.66);
+  color: #f2fbff;
+  box-shadow:
+    0 0 16px rgba(56, 189, 248, 0.3),
+    inset 0 1px 0 rgba(186, 230, 253, 0.3),
+    inset 0 0 12px rgba(56, 189, 248, 0.12);
+}
+
 .box-button[data-state="opened"] {
   background: rgba(5, 10, 17, 0.6);
   border-color: rgba(148, 163, 184, 0.14);
@@ -344,14 +355,14 @@ button {
 }
 
 .box-button[data-state="opened"][data-high="true"] {
-  background: rgba(30, 22, 8, 0.72);
-  border-color: rgba(251, 191, 36, 0.34);
-  color: #fbbf24;
+  background: rgba(52, 12, 14, 0.72);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #f87171;
   font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.04em;
-  text-shadow: 0 0 14px rgba(251, 191, 36, 0.55);
-  box-shadow: inset 0 0 14px rgba(251, 191, 36, 0.12);
+  text-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
+  box-shadow: inset 0 0 14px rgba(248, 113, 113, 0.14);
 }
 
 .box-button[data-state="locked"] {
@@ -446,7 +457,8 @@ button {
   color: var(--muted);
 }
 
-.history-button {
+.history-button,
+.next-round-button {
   width: 100%;
 }
 
@@ -827,7 +839,8 @@ button {
     flex-shrink: 0;
   }
 
-  .history-button {
+  .history-button,
+  .next-round-button {
     width: 100%;
   }
 

@@ -54,6 +54,7 @@ function engineAtRound6(): GameEngine {
   const engine = makeOpeningEngine();
   for (let round = 1; round <= 5; round++) {
     openNext(engine, ROUND_OPEN_COUNTS[round - 1]);
+    expect(engine.continueToNextRound().ok).toBe(true);
   }
   expect(engine.roundNumber).toBe(6);
   return engine;
@@ -362,25 +363,26 @@ describe('接受报价与轮次推进', () => {
     ).toBe(true);
   });
 
-  it('开满本轮目标自动进入下一轮并记录轮末报价', () => {
+  it('开满本轮目标后等待玩家决定，进入下一轮才切换报价比例', () => {
     const engine = makeOpeningEngine();
+    expect(engine.continueToNextRound().ok).toBe(false);
     for (let count = 1; count <= 7; count++) {
       const box = engine.snapshot().boxes.find((item) => !item.opened)!;
       expect(engine.openBox(box.boxId).ok).toBe(true);
       const snap = engine.snapshot();
       expect(snap.roundNumber).toBe(1);
       expect(snap.openedThisRound).toBe(count);
+      expect(snap.roundComplete).toBe(false);
       expect(snap.canAcceptOffer).toBe(true);
     }
 
-    const box = engine.snapshot().boxes.find((item) => !item.opened)!;
-    expect(engine.openBox(box.boxId).ok).toBe(true);
+    const lastBox = engine.snapshot().boxes.find((item) => !item.opened)!;
+    expect(engine.openBox(lastBox.boxId).ok).toBe(true);
     const snap = engine.snapshot();
-    expect(snap.roundNumber).toBe(2);
-    expect(snap.openedThisRound).toBe(0);
-    expect(snap.roundTarget).toBe(6);
-    expect(snap.offerRatio?.label).toBe('32%');
-    expect(snap.canAcceptOffer).toBe(false);
+    expect(snap.roundNumber).toBe(1);
+    expect(snap.openedThisRound).toBe(8);
+    expect(snap.roundComplete).toBe(true);
+    expect(snap.canAcceptOffer).toBe(true);
     expect(snap.roundEndOffers).toHaveLength(1);
 
     const values = remainingCents(engine);
@@ -398,10 +400,28 @@ describe('接受报价与轮次推进', () => {
     expect(openOffers).toHaveLength(8);
     expect(snap.highestOffer).toBe(Math.max(...openOffers));
 
+    const blockedBox = snap.boxes.find((item) => !item.opened)!;
+    const blockedOpen = engine.openBox(blockedBox.boxId);
+    expect(blockedOpen.ok).toBe(false);
+    expect(blockedOpen.status).toBe(ActionStatus.INVALID);
+    expect(JSON.stringify(engine.snapshot())).toBe(JSON.stringify(snap));
+
+    expect(engine.continueToNextRound().ok).toBe(true);
+    const next = engine.snapshot();
+    expect(next.roundNumber).toBe(2);
+    expect(next.openedThisRound).toBe(0);
+    expect(next.roundTarget).toBe(6);
+    expect(next.offerRatio?.label).toBe('32%');
+    expect(next.roundComplete).toBe(false);
+    expect(next.canAcceptOffer).toBe(false);
+    expect(next.roundEndOffers).toHaveLength(1);
+    expect(next.offer).toBe(expectedOffer(engine));
+    expect(next.expectation).toBe(expectedExpectation(engine));
+
     const blocked = engine.acceptOffer(true);
     expect(blocked.ok).toBe(false);
     expect(blocked.status).toBe(ActionStatus.INVALID);
-    expect(JSON.stringify(engine.snapshot())).toBe(JSON.stringify(snap));
+    expect(JSON.stringify(engine.snapshot())).toBe(JSON.stringify(next));
   });
 
   it('逐轮推进到第 6 轮入口并记录 80% 报价', () => {
@@ -413,6 +433,8 @@ describe('接受报价与轮次推进', () => {
       expect(engine.openedThisRound).toBe(0);
       expect(engine.canAcceptOffer()).toBe(false);
       openNext(engine, ROUND_OPEN_COUNTS[round - 1]);
+      expect(engine.roundComplete).toBe(true);
+      expect(engine.continueToNextRound().ok).toBe(true);
     }
 
     const snap = engine.snapshot();
@@ -456,7 +478,9 @@ describe('接受报价与轮次推进', () => {
   it('提前成交不记录未完成轮次', () => {
     const engine = makeOpeningEngine();
     openNext(engine, ROUND_OPEN_COUNTS[0]);
+    expect(engine.continueToNextRound().ok).toBe(true);
     openNext(engine, ROUND_OPEN_COUNTS[1]);
+    expect(engine.continueToNextRound().ok).toBe(true);
     openNext(engine, 1);
     const snap = engine.snapshot();
     expect(snap.roundNumber).toBe(3);

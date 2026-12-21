@@ -4,7 +4,7 @@ import { GameApp, formatProfitLoss } from '../src/app';
 import { GameEngine, formatAmount, formatInteger } from '../src/engine';
 import { createApp, type AppElements } from '../src/ui';
 
-const SELECT_HINT = '请选择 1 个箱子作为最终金额';
+const SELECT_HINT = '请选择 1 个箱子';
 
 function setup(seed = 7): { app: GameApp; engine: GameEngine; elements: AppElements } {
   document.body.replaceChildren();
@@ -33,9 +33,18 @@ function clickBox(elements: AppElements, boxId: number): void {
 
 function openCount(elements: AppElements, count: number): void {
   for (let index = 0; index < count; index++) {
-    const next = Array.from(
+    let next = Array.from(
       elements.boxGrid.querySelectorAll<HTMLButtonElement>('button[data-box-id]'),
     ).find((button) => !button.disabled);
+    if (!next) {
+      if (elements.nextRoundButton.hidden) {
+        throw new Error('没有可点击的箱子');
+      }
+      elements.nextRoundButton.click();
+      next = Array.from(
+        elements.boxGrid.querySelectorAll<HTMLButtonElement>('button[data-box-id]'),
+      ).find((button) => !button.disabled);
+    }
     if (!next) {
       throw new Error('没有可点击的箱子');
     }
@@ -71,6 +80,7 @@ function expectFreshGame(elements: AppElements, engine: GameEngine): void {
   expect(elements.acceptWrap.dataset.locked).toBe('true');
   expect(elements.acceptWrap.dataset.tip).toBe('true');
   expect(elements.acceptWrap.dataset.showTip).toBeUndefined();
+  expect(elements.nextRoundButton.hidden).toBe(true);
   expect(elements.offerCard.dataset.active).toBe('false');
   expect(elements.historyDialogList.querySelectorAll('li')).toHaveLength(1);
   expect(elements.historyDialogList.textContent).toContain('暂无');
@@ -112,6 +122,8 @@ describe('GameApp 接入引擎', () => {
     expect(header.textContent).toContain('6 轮开箱 · 随时接受报价');
     expect(header.textContent).not.toContain('固定奖池');
     expect(elements.acceptButton.textContent).toBe('接受报价');
+    expect(elements.nextRoundButton.textContent).toBe('进入下一轮');
+    expect(elements.nextRoundButton.hidden).toBe(true);
     expect(elements.newGameButton.textContent).toBe('重新开始？');
     expect(header.textContent).not.toContain('Web 版');
     expect(document.querySelector('.prize-panel')?.textContent).not.toContain('2 列 × 13 行');
@@ -155,7 +167,7 @@ describe('GameApp 接入引擎', () => {
     expect(elements.offerCard.dataset.active).toBe('false');
     expect(elements.acceptButton.disabled).toBe(true);
     expect(elements.hint.textContent).toContain('第 1 轮');
-    expect(elements.hint.textContent).toContain('至少开 1 个箱子');
+    expect(elements.hint.textContent).toContain('目标打开 8 个箱子');
 
     const buttons = elements.boxGrid.querySelectorAll<HTMLButtonElement>(
       'button[data-box-id]',
@@ -170,10 +182,10 @@ describe('GameApp 接入引擎', () => {
     const { engine, elements } = setup();
     expect(elements.acceptWrap.dataset.locked).toBe('true');
     expect(elements.acceptWrap.dataset.tip).toBe('true');
-    expect(elements.acceptTip.textContent).toBe('至少开一个箱子才能接受报价哦~');
+    expect(elements.acceptTip.textContent).toBe('先打开 1 个箱子');
 
     elements.acceptWrap.click();
-    expect(elements.hint.textContent).toBe('至少开一个箱子才能接受报价哦~');
+    expect(elements.hint.textContent).toBe('先打开 1 个箱子');
     expect(elements.acceptWrap.dataset.showTip).toBe('true');
     expect(isDialogOpen(elements.confirmDialog)).toBe(false);
 
@@ -182,7 +194,7 @@ describe('GameApp 接入引擎', () => {
     expect(elements.acceptWrap.dataset.locked).toBe('true');
     expect(elements.acceptWrap.dataset.tip).toBe('true');
     elements.acceptWrap.click();
-    expect(elements.hint.textContent).toBe('至少开一个箱子才能接受报价哦~');
+    expect(elements.hint.textContent).toBe('先打开 1 个箱子');
     expect(elements.acceptWrap.dataset.showTip).toBe('true');
 
     clickBox(elements, 1);
@@ -190,7 +202,7 @@ describe('GameApp 接入引擎', () => {
     expect(elements.acceptWrap.dataset.tip).toBe('false');
     expect(elements.acceptWrap.dataset.showTip).toBeUndefined();
     expect(elements.acceptButton.disabled).toBe(false);
-    expect(elements.hint.textContent).not.toBe('至少开一个箱子才能接受报价哦~');
+    expect(elements.hint.textContent).not.toBe('先打开 1 个箱子');
   });
 
   it('开箱后实时刷新箱子、金额板、信息区与报价高亮', () => {
@@ -228,21 +240,27 @@ describe('GameApp 接入引擎', () => {
     expect(JSON.stringify(engine.snapshot())).toBe(before);
   });
 
-  it('开满本轮目标自动进入下一轮并写入轮末报价历史', () => {
+  it('开满本轮目标后等待玩家决定，接受报价或进入下一轮', () => {
     const { engine, elements } = setup();
     clickBox(elements, 1);
     openCount(elements, 8);
     const snap = engine.snapshot();
 
-    expect(snap.roundNumber).toBe(2);
-    expect(snap.openedThisRound).toBe(0);
-    expect(elements.info.ratio.textContent).toBe('32%');
+    expect(snap.roundNumber).toBe(1);
+    expect(snap.openedThisRound).toBe(8);
+    expect(snap.roundComplete).toBe(true);
+    expect(elements.info.ratio.textContent).toBe('20%');
     expect(elements.info.offer.textContent).toBe(formatInteger(snap.offer!));
-    expect(elements.offerCard.dataset.active).toBe('false');
-    expect(elements.acceptButton.disabled).toBe(true);
-    expect(elements.acceptWrap.dataset.locked).toBe('true');
-    expect(elements.acceptWrap.dataset.tip).toBe('true');
-    expect(elements.hint.textContent).toContain('第 2 轮');
+    expect(elements.offerCard.dataset.active).toBe('true');
+    expect(elements.acceptButton.disabled).toBe(false);
+    expect(elements.acceptWrap.dataset.locked).toBe('false');
+    expect(elements.hint.textContent).toBe('第 1 轮：接受报价或进入下一轮');
+    expect(elements.nextRoundButton.hidden).toBe(false);
+
+    const enabledBoxes = Array.from(
+      elements.boxGrid.querySelectorAll<HTMLButtonElement>('button[data-box-id]'),
+    ).filter((button) => !button.disabled);
+    expect(enabledBoxes).toHaveLength(0);
 
     const items = elements.historyDialogList.querySelectorAll('li');
     expect(items).toHaveLength(1);
@@ -251,6 +269,24 @@ describe('GameApp 接入引擎', () => {
     expect(items[0].children[1].textContent).toBe(
       formatInteger(snap.roundEndOffers[0].offer),
     );
+
+    elements.nextRoundButton.click();
+    const next = engine.snapshot();
+    expect(next.roundNumber).toBe(2);
+    expect(next.openedThisRound).toBe(0);
+    expect(next.roundComplete).toBe(false);
+    expect(elements.info.ratio.textContent).toBe('32%');
+    expect(elements.info.offer.textContent).toBe(formatInteger(next.offer!));
+    expect(elements.offerCard.dataset.active).toBe('false');
+    expect(elements.acceptButton.disabled).toBe(true);
+    expect(elements.acceptWrap.dataset.locked).toBe('true');
+    expect(elements.acceptWrap.dataset.tip).toBe('true');
+    expect(elements.nextRoundButton.hidden).toBe(true);
+    expect(elements.hint.textContent).toContain('第 2 轮');
+    const idleButtons = Array.from(
+      elements.boxGrid.querySelectorAll<HTMLButtonElement>('button[data-box-id]'),
+    ).filter((button) => !button.disabled);
+    expect(idleButtons).toHaveLength(17);
   });
 
   it('接受报价需二次确认，取消不改状态', () => {
@@ -307,7 +343,7 @@ describe('GameApp 接入引擎', () => {
     expect(elements.info.expectation.textContent).toBe('—');
     expect(elements.hint.textContent).toContain('本局已结束');
     expect(elements.hint.textContent).toContain(formatAmount(offer * 100));
-    expect(elements.hint.textContent).toContain(formatAmount(playerAmount));
+    expect(elements.hint.textContent).toContain('盈亏');
 
     const unopened = snap.boxes.filter((box) => !box.opened);
     for (const box of unopened) {
@@ -346,7 +382,7 @@ describe('GameApp 接入引擎', () => {
     expect(engine.openedThisRound).toBe(1);
     expect(elements.acceptButton.disabled).toBe(false);
     expect(elements.offerCard.dataset.active).toBe('true');
-    expect(elements.hint.textContent).toContain('只剩最后 1 个');
+    expect(elements.hint.textContent).toContain('最后 1 个箱子');
 
     const lastButton = Array.from(
       elements.boxGrid.querySelectorAll<HTMLButtonElement>('button[data-box-id]'),

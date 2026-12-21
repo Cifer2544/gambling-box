@@ -75,6 +75,8 @@ export interface GameSnapshot {
   totalRounds: number;
   openedThisRound: number;
   roundTarget: number | null;
+  /** 本轮目标已开满，等待玩家选择接受报价或进入下一轮 */
+  roundComplete: boolean;
   remainingOnField: number;
   remainingTotal: number;
   /** 当前期望（整数，单位：元） */
@@ -186,6 +188,7 @@ export class GameEngine {
   private _opened = new Map<number, number>();
   private _roundIndex = 0;
   private _openedThisRound = 0;
+  private _roundComplete = false;
   private _offerRecords: OfferRecord[] = [];
   private _roundEndOffers: RoundEndOffer[] = [];
   private _highestOffer: number | null = null;
@@ -220,6 +223,10 @@ export class GameEngine {
 
   get openedThisRound(): number {
     return this._openedThisRound;
+  }
+
+  get roundComplete(): boolean {
+    return this._roundComplete;
   }
 
   get offerRatio(): RoundRatio | null {
@@ -279,6 +286,7 @@ export class GameEngine {
     this._opened = new Map();
     this._roundIndex = 0;
     this._openedThisRound = 0;
+    this._roundComplete = false;
     this._offerRecords = [];
     this._roundEndOffers = [];
     this._highestOffer = null;
@@ -325,6 +333,9 @@ export class GameEngine {
         ActionStatus.FINAL_DECISION_REQUIRED,
       );
     }
+    if (this._roundComplete) {
+      return invalidResult('本轮已开满目标箱子，请接受报价或进入下一轮');
+    }
 
     const value = this._boxValues.get(boxId)!;
     this._opened.set(boxId, value);
@@ -338,17 +349,31 @@ export class GameEngine {
 
     const target = ROUND_OPEN_COUNTS[roundIndex];
     if (roundIndex < TOTAL_ROUNDS - 1 && this._openedThisRound >= target) {
+      this._roundComplete = true;
       this._roundEndOffers.push({ roundNumber, ratio, offer });
-      this._roundIndex += 1;
-      this._openedThisRound = 0;
-      if (this._roundIndex === TOTAL_ROUNDS - 1) {
-        const entryRatio = ROUND_OFFER_RATIOS[this._roundIndex];
-        const entryOffer = this.currentOffer()!;
-        this.recordOffer('round6_entry', this._roundIndex + 1, entryRatio, entryOffer);
-      }
     }
 
     return okResult({ openedAmount: value });
+  }
+
+  /** 本轮开满后由玩家决定继续时才进入下一轮并切换报价比例。 */
+  continueToNextRound(): ActionResult {
+    if (this._state !== 'OPENING') {
+      return invalidResult('当前不在开箱阶段，不能进入下一轮');
+    }
+    if (!this._roundComplete) {
+      return invalidResult('本轮尚未开满目标箱子，不能进入下一轮');
+    }
+
+    this._roundIndex += 1;
+    this._openedThisRound = 0;
+    this._roundComplete = false;
+    if (this._roundIndex === TOTAL_ROUNDS - 1) {
+      const entryRatio = ROUND_OFFER_RATIOS[this._roundIndex];
+      const entryOffer = this.currentOffer()!;
+      this.recordOffer('round6_entry', this._roundIndex + 1, entryRatio, entryOffer);
+    }
+    return okResult();
   }
 
   acceptOffer(confirmed = false): ActionResult {
@@ -440,6 +465,7 @@ export class GameEngine {
       totalRounds: TOTAL_ROUNDS,
       openedThisRound: this._openedThisRound,
       roundTarget,
+      roundComplete: this._roundComplete,
       remainingOnField,
       remainingTotal,
       expectation,
@@ -463,6 +489,7 @@ export class GameEngine {
     this._opened = new Map();
     this._roundIndex = 0;
     this._openedThisRound = 0;
+    this._roundComplete = false;
     this._offerRecords = [];
     this._roundEndOffers = [];
     this._highestOffer = null;

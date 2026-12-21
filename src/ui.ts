@@ -28,6 +28,7 @@ export interface AppElements {
   acceptWrap: HTMLDivElement;
   acceptButton: HTMLButtonElement;
   acceptTip: HTMLSpanElement;
+  nextRoundButton: HTMLButtonElement;
   newGameButton: HTMLButtonElement;
   confirmDialog: HTMLDialogElement;
   confirmMessage: HTMLParagraphElement;
@@ -287,7 +288,7 @@ export function createApp(root: HTMLElement): AppElements {
   );
   header.append(titleWrap);
 
-  const hint = createElement('p', 'hint-bar', '请选择 1 个箱子作为最终金额');
+  const hint = createElement('p', 'hint-bar', '请选择 1 个箱子');
   hint.id = 'hint';
   hint.setAttribute('role', 'status');
 
@@ -308,16 +309,21 @@ export function createApp(root: HTMLElement): AppElements {
   const acceptTip = createElement(
     'span',
     'accept-tip',
-    '至少开一个箱子才能接受报价哦~',
+    '先打开 1 个箱子',
   );
   acceptTip.id = 'accept-tip';
   acceptTip.setAttribute('role', 'tooltip');
   acceptWrap.append(acceptButton, acceptTip);
+  const nextRoundButton = createElement('button', 'button secondary next-round-button', '进入下一轮');
+  nextRoundButton.type = 'button';
+  nextRoundButton.id = 'next-round-button';
+  nextRoundButton.dataset.action = 'next-round';
+  nextRoundButton.hidden = true;
   const newGameButton = createElement('button', 'button secondary', '重新开始？');
   newGameButton.type = 'button';
   newGameButton.id = 'new-game-button';
   newGameButton.dataset.action = 'new-game';
-  actions.append(acceptWrap, newGameButton);
+  actions.append(acceptWrap, nextRoundButton, newGameButton);
 
   const left = createElement('aside', 'layout-left');
   left.append(prize.panel);
@@ -354,6 +360,7 @@ export function createApp(root: HTMLElement): AppElements {
     acceptWrap,
     acceptButton,
     acceptTip,
+    nextRoundButton,
     newGameButton,
     confirmDialog: confirm.dialog,
     confirmMessage: confirm.message,
