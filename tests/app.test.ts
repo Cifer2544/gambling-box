@@ -111,7 +111,10 @@ describe('GameApp 接入引擎', () => {
     expect(elements.hint.textContent).toBe(SELECT_HINT);
     const header = document.querySelector<HTMLElement>('.app-header')!;
     expect(document.querySelector('.app-title')?.textContent).toBe('Gambling Box');
-    expect(header.textContent).toContain('26 个固定奖池 · 6 轮开箱 · 随时接受报价');
+    expect(header.textContent).toContain('6 轮开箱 · 随时接受报价');
+    expect(header.textContent).not.toContain('固定奖池');
+    expect(elements.acceptButton.textContent).toBe('接受当前报价');
+    expect(elements.newGameButton.textContent).toBe('重新开始？');
     expect(header.textContent).not.toContain('Web 版');
     expect(document.querySelector('.prize-panel')?.textContent).not.toContain('2 列 × 13 行');
     expect(document.querySelector('.box-stage')?.textContent).not.toContain('1 ~ 25 号');
@@ -374,10 +377,12 @@ describe('GameApp 接入引擎', () => {
     setup();
     expect(document.querySelectorAll('.panel')).toHaveLength(0);
     const layout = document.querySelector<HTMLElement>('.layout')!;
-    expect(layout.children).toHaveLength(3);
-    const left = layout.children[0];
-    const center = layout.children[1];
-    const right = layout.children[2];
+    expect(layout.children).toHaveLength(4);
+    const hint = layout.children[0];
+    const left = layout.children[1];
+    const center = layout.children[2];
+    const right = layout.children[3];
+    expect(hint.id).toBe('hint');
     expect(left.classList.contains('layout-left')).toBe(true);
     expect(left.querySelector('#prize-board')).not.toBeNull();
     expect(left.querySelector('#box-grid')).toBeNull();

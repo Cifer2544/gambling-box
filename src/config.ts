@@ -50,3 +50,5 @@ export const GRID_SIZE = 5;
 export const TOTAL_ROUNDS = ROUND_OPEN_COUNTS.length;
 export const PRIZE_BOARD_ROWS = PRIZES.length / 2; // 13
 export const PRIZE_BOARD_COLUMNS = 2;
+/** 高额箱金额阈值（单位：分），即 10 万元。 */
+export const HIGH_VALUE_THRESHOLD_CENTS = 10_000_000;

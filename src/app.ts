@@ -8,6 +8,7 @@ import {
   type RoundEndOffer,
   type Settlement,
 } from './engine';
+import { HIGH_VALUE_THRESHOLD_CENTS } from './config';
 import { createApp, type AppElements } from './ui';
 
 export function formatProfitLoss(profitLoss: number): string {
@@ -214,6 +215,8 @@ export class GameApp {
     this.closeDialog(this.elements.settlementDialog);
     this.engine.newGame();
     this.refresh();
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
   }
 
   private showSettlementDialog(settlement: Settlement): void {
@@ -315,11 +318,13 @@ export class GameApp {
         button.textContent = text;
         button.disabled = true;
         button.dataset.state = 'opened';
+        button.dataset.high = String(box.amount >= HIGH_VALUE_THRESHOLD_CENTS);
         button.setAttribute('aria-label', `箱子 ${box.boxId} 已开出 ${text}`);
       } else {
         button.textContent = String(box.boxId);
         button.disabled = !clickable;
         button.dataset.state = clickable ? 'idle' : 'locked';
+        delete button.dataset.high;
         button.setAttribute('aria-label', `箱子 ${box.boxId}`);
       }
     }

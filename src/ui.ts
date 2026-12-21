@@ -54,7 +54,7 @@ function createElement<K extends keyof HTMLElementTagNameMap>(
 function buildPrizePanel(): { panel: HTMLElement; board: HTMLDivElement } {
   const panel = createElement('section', 'prize-panel');
   const header = createElement('div', 'panel-header');
-  header.append(createElement('h2', 'panel-title', '奖池金额板'));
+  header.append(createElement('h2', 'panel-title', '奖池金额'));
 
   const board = createElement('div', 'prize-board');
   board.id = 'prize-board';
@@ -125,7 +125,7 @@ function buildInfoPanel(): {
 
 function buildHistoryPanel(): { panel: HTMLElement; list: HTMLUListElement } {
   const panel = createElement('section', 'history-panel');
-  panel.append(createElement('h2', 'panel-title', '轮末报价记录'));
+  panel.append(createElement('h2', 'panel-title', '报价记录'));
   const list = createElement('ul', 'history-list');
   list.id = 'history-list';
   list.append(createElement('li', 'history-empty', '暂无（完成整轮后记录）'));
@@ -227,7 +227,7 @@ function buildSettlementDialog(): {
   addRow('盈亏对比', 'profit-loss');
   addRow('历史最高报价', 'highest');
 
-  const subtitle = createElement('h3', 'settlement-subtitle', '轮末报价记录');
+  const subtitle = createElement('h3', 'settlement-subtitle', '报价记录');
   const offers = createElement('ul', 'history-list settlement-offers');
   offers.dataset.settlement = 'offers';
   offers.append(createElement('li', 'history-empty', '暂无（未完成任何轮次）'));
@@ -256,7 +256,7 @@ export function createApp(root: HTMLElement): AppElements {
   const titleWrap = createElement('div', 'app-title-wrap');
   titleWrap.append(
     createElement('h1', 'app-title', 'Gambling Box'),
-    createElement('p', 'app-subtitle', '26 个固定奖池 · 6 轮开箱 · 随时接受报价'),
+    createElement('p', 'app-subtitle', '6 轮开箱 · 随时接受报价'),
   );
   header.append(titleWrap);
 
@@ -286,7 +286,7 @@ export function createApp(root: HTMLElement): AppElements {
   acceptTip.id = 'accept-tip';
   acceptTip.setAttribute('role', 'tooltip');
   acceptWrap.append(acceptButton, acceptTip);
-  const newGameButton = createElement('button', 'button secondary', '再来一局');
+  const newGameButton = createElement('button', 'button secondary', '重新开始？');
   newGameButton.type = 'button';
   newGameButton.id = 'new-game-button';
   newGameButton.dataset.action = 'new-game';
@@ -300,7 +300,7 @@ export function createApp(root: HTMLElement): AppElements {
   right.append(info.panel, history.panel, actions);
 
   const layout = createElement('main', 'layout');
-  layout.append(left, center, right);
+  layout.append(hint, left, center, right);
 
   const confirm = buildConfirmDialog();
   const finalChoice = buildFinalDialog();
@@ -308,7 +308,6 @@ export function createApp(root: HTMLElement): AppElements {
 
   shell.append(
     header,
-    hint,
     layout,
     confirm.dialog,
     finalChoice.dialog,
