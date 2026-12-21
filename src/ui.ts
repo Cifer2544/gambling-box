@@ -23,6 +23,8 @@ export interface AppElements {
   info: Record<InfoField, HTMLElement>;
   offerCard: HTMLDivElement;
   historyButton: HTMLButtonElement;
+  rulesButton: HTMLButtonElement;
+  rulesPanel: HTMLElement;
   historyDialog: HTMLDialogElement;
   historyDialogList: HTMLUListElement;
   acceptWrap: HTMLDivElement;
@@ -131,6 +133,46 @@ function buildHistoryButton(): HTMLButtonElement {
   button.id = 'history-button';
   button.dataset.action = 'history-open';
   return button;
+}
+
+function buildRulesPanel(): HTMLElement {
+  const panel = createElement('section', 'rules-panel');
+  panel.id = 'rules-panel';
+  panel.hidden = true;
+  panel.setAttribute('aria-label', '规则说明');
+
+  const sections: Array<{ heading?: string; lines: string[] }> = [
+    {
+      lines: ['你可以随时接受报价获得当前金额'],
+    },
+    {
+      heading: '1. 开局',
+      lines: ['选择 1 个箱子作为你的最终金额，其余 25 个金额放进场上箱子内'],
+    },
+    {
+      heading: '2. 开箱与报价',
+      lines: [
+        '共 6 轮，每轮丢弃 8 / 6 / 4 / 3 / 2 / 2 个箱子',
+        '每轮先开 1 个即可接受报价；开满后选择接受报价或进入下一轮',
+        '⭐ 报价 = 剩余未开金额平均值 × 本轮比例',
+        '每轮比例：20% → 32% → 44% → 56% → 68% → 80%',
+      ],
+    },
+  ];
+
+  for (const { heading, lines } of sections) {
+    const section = createElement('section', 'rules-section');
+    if (heading) {
+      section.append(createElement('h3', 'rules-section-title', heading));
+    } else {
+      section.classList.add('rules-section-intro');
+    }
+    for (const line of lines) {
+      section.append(createElement('p', 'rules-text', line));
+    }
+    panel.append(section);
+  }
+  return panel;
 }
 
 function buildHistoryDialog(): {
@@ -286,7 +328,12 @@ export function createApp(root: HTMLElement): AppElements {
     createElement('h1', 'app-title', 'Gambling Box'),
     createElement('p', 'app-subtitle', '6 轮开箱 · 随时接受报价'),
   );
-  header.append(titleWrap);
+  const rulesButton = createElement('button', 'button secondary rules-button', '阅读规则');
+  rulesButton.type = 'button';
+  rulesButton.id = 'rules-button';
+  rulesButton.dataset.action = 'rules';
+  rulesButton.setAttribute('aria-expanded', 'false');
+  header.append(titleWrap, rulesButton);
 
   const hint = createElement('p', 'hint-bar', '请选择 1 个箱子');
   hint.id = 'hint';
@@ -296,6 +343,7 @@ export function createApp(root: HTMLElement): AppElements {
   const box = buildBoxStage();
   const info = buildInfoPanel();
   const historyButton = buildHistoryButton();
+  const rulesPanel = buildRulesPanel();
 
   const actions = createElement('div', 'actions');
   const acceptWrap = createElement('div', 'accept-wrap');
@@ -330,7 +378,7 @@ export function createApp(root: HTMLElement): AppElements {
   const center = createElement('section', 'layout-center');
   center.append(box.stage);
   const right = createElement('aside', 'layout-right');
-  right.append(info.panel, historyButton, actions);
+  right.append(info.panel, historyButton, actions, rulesPanel);
 
   const layout = createElement('main', 'layout');
   layout.append(hint, left, center, right);
@@ -357,6 +405,8 @@ export function createApp(root: HTMLElement): AppElements {
     info: info.info,
     offerCard: info.offerCard,
     historyButton,
+    rulesButton,
+    rulesPanel,
     acceptWrap,
     acceptButton,
     acceptTip,

@@ -126,6 +126,7 @@ export class GameApp {
       this.handleNewGame();
     });
     this.historyButton.addEventListener('click', () => this.openHistoryDialog());
+    this.elements.rulesButton.addEventListener('click', () => this.toggleRules());
     this.historyCloseButton.addEventListener('click', () =>
       this.closeDialog(this.elements.historyDialog),
     );
@@ -241,6 +242,21 @@ export class GameApp {
     this.refresh();
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
+  }
+
+  private toggleRules(): void {
+    const panel = this.elements.rulesPanel;
+    const willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    const parent = panel.parentElement;
+    if (parent) {
+      parent.dataset.rulesOpen = String(willOpen);
+      if (willOpen) {
+        parent.scrollTop = 0;
+      }
+    }
+    this.elements.rulesButton.dataset.active = String(willOpen);
+    this.elements.rulesButton.setAttribute('aria-expanded', String(willOpen));
   }
 
   private openHistoryDialog(): void {

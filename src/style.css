@@ -153,6 +153,7 @@ button {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+  position: relative;
 }
 
 .layout-left {
@@ -565,6 +566,79 @@ button {
   box-shadow: none;
 }
 
+.rules-button {
+  flex-shrink: 0;
+  padding: 10px 20px;
+  font-size: 19px;
+  border-color: rgba(125, 211, 252, 0.5);
+  color: #eaf6ff;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.rules-button[data-active="true"] {
+  background: rgba(30, 58, 86, 0.75);
+  border-color: var(--border-strong);
+  color: #f2fbff;
+}
+
+/* 规则说明：直接以纯文字替换右栏信息，不加边框或卡片 */
+.layout-right[data-rules-open="true"] > :not(.rules-panel) {
+  display: none;
+}
+
+.rules-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  font-size: 17px;
+  line-height: 1.75;
+  color: #d7e7f7;
+}
+
+.rules-panel[hidden] {
+  display: none;
+}
+
+.rules-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rules-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.rules-section-title::before {
+  content: "";
+  flex-shrink: 0;
+  width: 3px;
+  height: 1em;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(103, 232, 249, 0.6);
+}
+
+.rules-text {
+  margin: 0;
+}
+
+.rules-section-intro .rules-text {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #6ee7b7;
+  text-shadow: 0 0 16px rgba(52, 211, 153, 0.45);
+}
+
 .dialog {
   border: 1px solid var(--border-strong);
   border-radius: 10px;
@@ -941,6 +1015,38 @@ button {
 
   .history-dialog-list {
     max-height: clamp(120px, calc(34 * var(--lvh)), 220px);
+  }
+
+  .rules-button {
+    min-height: 0;
+    padding: clamp(8px, calc(2.2 * var(--lvh)), 12px) clamp(12px, calc(3 * var(--lvh)), 20px);
+    font-size: clamp(14px, calc(3.8 * var(--lvh)), 20px);
+  }
+
+  /* 规则打开时向上顶到提示语行，减少顶部留白 */
+  .layout-right[data-rules-open="true"] {
+    margin-top: calc(
+      -1 * (clamp(21px, calc(5 * var(--lvh)), 42px) + clamp(2px, calc(0.9 * var(--lvh)), 8px))
+    );
+  }
+
+  .rules-panel {
+    gap: clamp(10px, calc(2 * var(--lvh)), 20px);
+    font-size: clamp(11px, calc(3 * var(--lvh)), 17px);
+    line-height: clamp(17px, calc(4.5 * var(--lvh)), 30px);
+  }
+
+  .rules-section {
+    gap: clamp(2px, calc(0.8 * var(--lvh)), 8px);
+  }
+
+  .rules-section-title {
+    gap: clamp(4px, calc(1 * var(--lvh)), 8px);
+    font-size: clamp(12px, calc(3.4 * var(--lvh)), 18px);
+  }
+
+  .rules-section-intro .rules-text {
+    font-size: clamp(14px, calc(4.6 * var(--lvh)), 26px);
   }
 }
 
